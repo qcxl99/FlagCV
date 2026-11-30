@@ -47,4 +47,4 @@ python -m pytest tests/test_*.py --builtin --device cuda:0
 
 保存每个设备、工具链和候选提交对应的结果。缺少实卡时在验证表中写明
 待复验项目；离线编译或 Host 测试不等于设备验证。数值规则见
-[正确性验收](numerical-tolerance.md)，计时见[性能测试](benchmark.md)。
+[数值精度](numerical-tolerance.md)，计时见[性能测试](benchmark.md)。

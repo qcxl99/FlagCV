@@ -12,6 +12,7 @@ Python 用 `snake_case` 函数和变量名、`UPPER_CASE` 常量名；可用仓�
 [Flake8 配置](.flake8)做本地检查。C++ 使用 C++17，沿用相邻文件风格：
 公开类名和类型名用 `PascalCase`，现有算子沿用与 OpenCV 一致的命名，
 内部 helper 通常用 `snake_case`。启用构建警告并优先维持现有接口约定。
+新增文件使用 FlagOS Contributors 和 SPDX 头。已有文件保留原版权声明。
 
 ## 测试和性能
 

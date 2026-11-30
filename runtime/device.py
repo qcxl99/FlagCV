@@ -11,21 +11,20 @@ from dataclasses import dataclass
 VENDORS = {
     "nvidia": ("cuda", "nvidia-smi"),
     "amd": ("cuda", "rocm-smi"),
-    "ascend": ("npu", "npu-smi info"),
     "mthreads": ("musa", "mthreads-gmi"),
-    "cambricon": ("mlu", "cnmon"),
-    "enflame": ("gcu", "efsmi -L"),
     "hygon": ("cuda", "hy-smi"),
     "iluvatar": ("cuda", "ixsmi"),
-    "kunlunxin": ("cuda", "xpu-smi"),
-    "metax": ("cuda", "mx-smi"),
     "thead": ("cuda", "ppu-smi"),
+    # Explicit selections for external evaluation. Automatic probing is limited
+    # to platforms with an available FlagCV backend.
+    "ascend": ("npu", None),
+    "cambricon": ("mlu", None),
+    "enflame": ("gcu", None),
+    "kunlunxin": ("cuda", None),
+    "metax": ("cuda", None),
 }
 TORCH_ATTRIBUTES = {
-    "ascend": "npu",
-    "cambricon": "mlu",
     "mthreads": "musa",
-    "enflame": "gcu",
     "hygon": "__hcu_version__",
     "iluvatar": "corex",
 }
@@ -38,12 +37,7 @@ class RuntimeDevice:
 
 
 def _torch_runtime():
-    torch = importlib.import_module("torch")
-    try:
-        importlib.import_module("torch_npu")
-    except ImportError:
-        pass
-    return torch
+    return importlib.import_module("torch")
 
 
 def _detect_vendor(torch):
@@ -59,6 +53,8 @@ def _detect_vendor(torch):
         if "NVIDIA" in name:
             return "nvidia"
     for vendor, (_, command) in VENDORS.items():
+        if command is None:
+            continue
         try:
             result = subprocess.run(
                 shlex.split(command),
@@ -101,8 +97,6 @@ def resolve_device(device=None):
     vendor = os.environ.get("GEMS_VENDOR")
     if vendor is not None:
         vendor = vendor.lower()
-        if vendor == "hip":
-            raise ValueError("GEMS_VENDOR=hip was removed; select amd or hygon")
         if vendor not in VENDORS:
             raise ValueError(
                 f"Unknown GEMS_VENDOR {vendor!r}; choose from {', '.join(VENDORS)}"

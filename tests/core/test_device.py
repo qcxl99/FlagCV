@@ -68,16 +68,26 @@ def test_detects_nvidia_runtime():
     assert runtime._detect_vendor(torch) == "nvidia"
 
 
-def test_detection_failure_is_explicit(monkeypatch):
+def test_unsupported_backends_are_explicit_only(monkeypatch):
     torch = SimpleNamespace(
         version=SimpleNamespace(hip=None),
         cuda=SimpleNamespace(is_available=lambda: False),
+        npu=object(),
+        mlu=object(),
+        gcu=object(),
     )
-    monkeypatch.setattr(
-        runtime.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1)
-    )
+    commands = []
+
+    def run(command, **_):
+        commands.append(command[0])
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(runtime.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="No accelerator detected"):
         runtime._detect_vendor(torch)
+    assert set(commands) == {
+        "nvidia-smi", "rocm-smi", "mthreads-gmi", "hy-smi", "ixsmi", "ppu-smi",
+    }
 
 
 @pytest.mark.parametrize("requested,arch,wave,valid", [
@@ -119,7 +129,7 @@ def test_explicit_hip_vendor_checks_actual_target(monkeypatch, requested, arch, 
 
 def test_removed_hip_vendor(monkeypatch):
     monkeypatch.setenv("GEMS_VENDOR", "hip")
-    with pytest.raises(ValueError, match="removed; select amd or hygon"):
+    with pytest.raises(ValueError, match="Unknown GEMS_VENDOR.*hip"):
         runtime.resolve_device("cuda:0")
 
 
