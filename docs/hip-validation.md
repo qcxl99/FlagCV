@@ -72,9 +72,3 @@ AMD 与 Hygon 使用独立且有界的 Triton 3.6.0 compiler/target 集合。
 两个尾部指针的 `readnone` 和显式为零的 profile scratch。部分 HIP 编译器省略
 global scratch 大小，此时仍须逐产物证明两指针未使用；非零 global scratch 被拒绝。
 通用合同见 [Scratch ABI qualification](architecture.md#scratch-abi-qualification)。
-
-## 历史记录
-
-[固定版本的 HIP 记录](https://github.com/qcxl99/FlagCV/blob/adc01fda1014a530f2a844ad28746829e46a2da0/docs/hip-validation.md)
-保留后端拆分与迁移证据、ATen 实卡 trace、`fd6153c` 验收结果及 BW1101 规格表；
-这些记录绑定原候选和协议，不代表其他组合已验证。

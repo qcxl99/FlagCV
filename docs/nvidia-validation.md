@@ -74,27 +74,32 @@ CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m pytest -q benchmark --builtin --devic
 ```
 
 `--plan` 解析注册和命令，无需 GPU。`--check` 只运行环境预检与单用例功能检查。
-默认 `H800` 来自 Optest 注册。H20 采集使用 `--reference-chip H20`。
-H100 示例中的标签必须与实际设备名称去掉 `NVIDIA ` 前缀后的值一致，
-物理设备由 `CUDA_VISIBLE_DEVICES` 选择。每次采集使用新报告目录。
+显式指定 `--reference-chip`，使采集独立于 Optest checkout 的默认配置。
+参考标签须与设备名称去掉 `NVIDIA ` 前缀后的值一致。H20 复现使用
+`--reference-chip H20` 并指定单独的输出文件。物理设备由
+`CUDA_VISIBLE_DEVICES` 选择，每次采集使用新报告目录。
 对照原生延迟与候选耗时使用相同的非 Graph 计时协议。冷缓存 NCU 报告用来
 记录资源证据。等效换算需要与实际参考卡匹配的实测系数。缺系数时记录原始
 比值和原因，保留可用的同卡 OpenCV CUDA 正式对照。结果字段见[性能测试](benchmark.md)。
 
-## H100 80GB HBM3 验收记录
+## H100 80GB HBM3 支持状态
 
-2026-11-30 在单张 H100 80GB HBM3（SM90）上验证，驱动 580.126.20，CUDA
-12.8.93，Torch `2.13.0+cu130`，OpenCV 5.0.0 和上文指定的 NVIDIA FlagTree。
-从空编译缓存运行功能测试，并将 SDK 安装目录迁移后验证第三方项目使用公开 API。
-C++ Core 包含 112 个显式接口和 3 个便利接口用例。Python Core 包含 92 个
-同卡 OpenCV CUDA 配对，时间样本按默认协议记录。以相同配置逐例运行安装后的 C++ 接口，
-92 个 Python Core 用例的 kernel 入口、specialization、启动网格和 Scratch ABI
-均与 C++ 观察一致。
+单卡 SM90，驱动 580.126.20，CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、
+Torch `2.13.0+cu130` 和 OpenCV 5.0.0。已验证六算子实卡运行、安装包迁移与集成、
+同卡 OpenCV CUDA 对照，以及 92 例 Python Core 与 C++ 的实际分派一致性。
 
 [Optest 的 H100 基线](https://github.com/qcxl99/optest/blob/7ac541791353beafb617b8ab85fe25647e2ca4a5/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json)
-含实际 H100 的 92 个原生延迟与对应单次冷缓存 NCU 报告索引。Python 使用 `--base-data`
-读取该文件。C++ 的 Device Latency 和 API Latency 各自使用同卡 C++ 对照。
-H100 80GB HBM3 无已核实的同口径实测换算系数，外部可比结果保留延迟及原始速度比。
+包含 92 例原生延迟及单次冷缓存 NCU 报告索引。使用 `--base-data` 读取。
+缺少同型号实测系数时保留延迟和可比的原始速度比，等效性能留空。
+
+## H20 支持状态
+
+2026-11-27 在 SM90 上使用驱动 595.58.03、CUDA 12.8.93、FlagTree
+`0.7.1.dev20261125`、Torch `2.10.0+cu128` 和 OpenCV 5.0.0 验证六算子、
+安装与集成及同卡 OpenCV CUDA 对照。Optest 补采 92 例原生延迟，NCU 计数器不可用。
+
+[2026-11-25 H20 基线归档](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md)
+记录当时的环境和计时协议，并链接固定版本的双卡原始结果和冻结用例清单。
 
 ## Scratch ABI
 
@@ -103,4 +108,3 @@ scratch 大小均显式为零，并比对 PTX 入口的参数布局，包括两�
 Runtime 在加载前核对尾参数数量。见[通用合同](architecture.md#scratch-abi-qualification)。
 
 设备验证与采集状态见[平台支持清单](operators.md#平台支持范围)。
-[2026-11-25 H20 历史基线](baselines/nvidia-h20-2026-11-25/README.md)保留原工具链和计时协议。

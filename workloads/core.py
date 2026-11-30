@@ -111,31 +111,12 @@ def cpp_header():
     return "constexpr Case core_cases[] = {\n" + "\n".join(lines) + "\n};\n"
 
 
-def verify_legacy(path):
-    old = json.loads(path.read_text())
-    cpp = list(cpp_cases())
-    python = [row for op in OPERATORS for _, row in python_cases(op)]
-    assert _unique(canonical(case) for case in old["cpp"]) == _unique(
-        canonical(legacy) for legacy, _ in cpp
-    )
-    assert _unique(canonical(case) for case in old["python"]) == _unique(
-        canonical([row["config"]["op_name"], row["legacy_case_id"], row["dtype"], row["shape"],
-                   row["params"]]) for row in python
-    )
-    _unique(row["case_id"] for row in python)
-    return {"cpp": [{"legacy": old, "case_id": case_id(cfg), "config": cfg} for old, cfg in cpp],
-            "python": python}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpp-header", type=Path)
-    parser.add_argument("--verify-legacy", type=Path)
     args = parser.parse_args()
     if args.cpp_header:
         args.cpp_header.write_text(cpp_header())
-    if args.verify_legacy:
-        print(json.dumps(verify_legacy(args.verify_legacy), indent=2))
 
 
 if __name__ == "__main__":

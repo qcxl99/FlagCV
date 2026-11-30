@@ -212,7 +212,7 @@ mask 表示“不写”，被排除的目标像素保留原值。使用单通道
 调用的像素值编码进 constexpr。标量 buffer 的描述与索引规则需要明确实现，
 不能直接套用会要求图像尺寸相等的 array-array lowering。
 
-## 内部评测与候选注入
+## Python 评测与候选注入
 
 1. 在 `reference/<op>.py` 实现独立的 OpenCV CPU 参考，用 `tests/test_<op>.py`
    测试。在 [kernel candidate adapter](../helpers/kernel_candidate.py) 接入参数编码和
@@ -230,7 +230,7 @@ mask 表示“不写”，被排除的目标像素保留原值。使用单通道
    [NVIDIA 指南](nvidia-validation.md#单算子原生基线采集)检查单算子采集。
 
 使用算子的 `@pytest.mark.OP` 选择工作负载和 OpenCV CPU 参考。
-`--builtin` 使用交付编译和分派配置。使用 `--override OP:FILE[:FUNCTION]`
+`--builtin` 使用生产编译和分派配置。使用 `--override OP:FILE[:FUNCTION]`
 注入候选，或使用 `--reference FILE:FUNCTION` 校验独立参考。旧 Case ID
 仍可用于选择用例，JSON 同时记录其稳定 ID。
 

@@ -12,7 +12,7 @@ python -m pytest benchmark -m add --builtin --device cuda:0 \
   --baseline auto --record json --output /tmp/flagcv-add.json
 
 python -m pytest benchmark -m add --builtin --device cuda:0 \
-  --baseline auto --base-data /path/to/op_flagcv_perf_baseline.json \
+  --baseline auto --base-data /path/to/optest/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json \
   --record json --output /tmp/flagcv-add-with-baseline.json
 ```
 
@@ -44,6 +44,9 @@ launch 或缓存限制、合并采样多次调用、无法判断资源或缺必�
 [NVIDIA 指南](nvidia-validation.md#单算子原生基线采集)。`tools/check_merge.py`
 也接受 `--base-data` 和 `--target-profile`。
 
+已发布的外部基线由 Optest 维护，文件见[平台验证记录](nvidia-validation.md#h100-80gb-hbm3-支持状态)。
+验证报告和原始测量可随 PR 上传，或保存到 CI artifacts 或持久结果存储。
+
 ## Python 计时协议
 
 默认非 Graph Triton Event `do_bench`：25 ms 预热、100 ms 测量，取 median。
@@ -72,5 +75,4 @@ C++ 报告绝对延迟、同卡历史对照或已验证等价的同卡原生对�
 同用例、同输入域和同协议。Python 外部基线的资源系数不用于 C++。原生 0.90×、
 普通等效 80% 和关键算子等效 95% 只是参考；验收以正确性与报告完整性为门槛。
 
-[原协议与比较细节归档](https://github.com/qcxl99/FlagCV/blob/adc01fda1014a530f2a844ad28746829e46a2da0/docs/benchmark.md)
-保留该修订的内部字段与用例统计。
+16U 乘法性能对照的共同输入域和正确性参考例外见[数值验收](numerical-tolerance.md#16u-乘法)。

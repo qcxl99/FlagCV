@@ -33,7 +33,7 @@ mask、原地操作、输入保护和资源释放。若设备绑定有变更且�
 python -m pytest tests/test_*.py --builtin --device cuda:0
 ```
 
-候选注入、独立参考和 profiling 见[算子开发指南](operator-development.md#内部评测与候选注入)。
+候选注入、独立参考和 profiling 见[算子开发指南](operator-development.md#python-评测与候选注入)。
 
 ## 安装与集成测试
 
