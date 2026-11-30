@@ -25,7 +25,7 @@ Core 用例来自 [workloads](../workloads/core.py)，Python benchmark 与 Optes
 ## 原生与外部比较
 
 - **原生**：`--baseline auto` 使用符合语义的同卡 OpenCV CUDA 对照，或
-  [已验证的 HIP ATen `out=` 用例](hip-validation.md#python-原生比较覆盖)。
+  [已验证的 HIP ATen `out=` 用例](#python-原生比较覆盖)。
   同卡加速比为 `原生中位延迟 / FlagCV 中位延迟`。
 - **外部**：`--base-data` 读入 Optest 的 NVIDIA 实测基线，按 shape key 查找，
   核对完整配置、dtype 和计时协议。原始比值为 `NVIDIA 基线延迟 / FlagCV 延迟`；
@@ -41,11 +41,29 @@ DRAM 需有实际流量（工作集可放入 L2 并不排除冷缓存下的 DRAM
 launch 或缓存限制、合并采样多次调用、无法判断资源或缺必要计数器时不换算。可选
 `--target-profile PATH` 提供双端诊断；目标用例存在但与参考不匹配时不换算，未提供
 该用例诊断仍可按参考端计算。详细规则见[比较实现](../helpers/baseline.py)，采集见
-[NVIDIA 指南](nvidia-validation.md#单算子原生基线采集)。`tools/check_merge.py`
+[NVIDIA 指南](nvidia-validation.md#benchmarking)。`tools/check_merge.py`
 也接受 `--base-data` 和 `--target-profile`。
 
-通过 `--base-data` 指定已发布的 Optest 基线文件，文件链接见[设备验证](nvidia-validation.md#设备验证)。
+通过 `--base-data` 指定[已发布的 Optest 正式基线](https://github.com/qcxl99/optest/blob/ec1eb1330661ca856032717e5afb77ef936655f7/data/op_flagcv_perf_baseline.json)，
+其中记录 H100 80GB HBM3 的 OpenCV CUDA 延迟和 NCU 指标。
+H20 已补采 Optest 原生延迟，NCU 计数器未取得。
 验证报告和原始测量可随 PR 上传，或保存到 CI artifacts 或持久结果存储。
+
+### Python 原生比较覆盖
+
+H100 80GB HBM3 和 H20 已验证同卡 OpenCV CUDA 比较。比较器须与候选
+语义等价，并写入预分配输出。
+
+`--baseline auto` 的 `aten_hip_out` 仅在核实为 Hygon BW1000（`BW`、`gfx936`、
+80 CU）的设备上启用。合格域是同卡、同形状、紧凑单通道、无掩码的 `uint8`
+AND/NOT 和 `float32` add/subtract/单位缩放 multiply。操作数须有独立存储、零
+storage offset 和 16 字节对齐的基地址。逐例与 OpenCV CPU 核对；候选须在当前
+stream 上写入预分配输出。外部候选可复用合格的 prepared launcher；未经验证的
+callable 边界或域外的 `out=` 用例仍为 `pending`。见 [ATen adapter](../adapters/aten_hip.py)。
+运行验证或计时失败为 `failed`。`uint8` 算术回绕而非饱和，`torch.flip` 会分配
+输出，均不等价。
+
+W7900D 和 BW1101 的 ATen 比较器未启用。
 
 ## Python 计时协议
 

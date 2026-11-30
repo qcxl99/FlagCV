@@ -1,64 +1,29 @@
 # 添加 Triton 算子及 C++ 调用链
 
-新增 Triton 算子时接入 C++ 接口、lowering、kernel registry 和编译计划。
-内部 Python 评测使用同一 kernel、registry 和编译计划，不通过公开 C++ API 调用。
-C++ 接口与内存、stream 的约定见 [C++ operator interfaces](cpp-operators.md)。
+新增算子依次接入 C++ 入口、lowering、kernel registry 和编译计划。
+内部 Python 评测复用同一 kernel、registry 和 plan。Runtime 缓存、编译和分派顺序
+见[架构](architecture.md#compile-and-launch-path)。
 
-## 调用链与文件位置
+## 1. 声明 C++ 接口
 
-```text
-include/flagcv/{core,imgproc}.hpp       声明公开接口
-  -> src/{core,imgproc}/<family>.cpp   调用对应 lowering，传算子描述和 stream
-  -> src/lowering/<family>.cpp        校验操作数，构造 LoweredOp
-  -> src/runtime/runtime.cpp          查缓存、解析 registry、请求编译、加载和 launch
-       -> compiler/flagcv_codegen/main.py
-       -> backends/<platform>/compiler.py
-       -> compiler/flagcv_codegen/providers.py   选择调优参数与 grid
-       -> compiler/flagcv_codegen/triton_build.py
-       -> kernels/common/<family>.py            编译 @triton.jit 函数
-  -> backends/<platform>/backend.cpp  加载编译产物，在调用方 stream 上执行
-```
+按 OpenCV 模块归属在 `include/flagcv/{core,imgproc}.hpp` 声明接口，在
+`src/{core,imgproc}/<family>.cpp` 实现。显式入口以 `Handle&` 开头，以
+带默认值的 `Stream` 结尾，调用 lowering 后将 `LoweredOp` 和 stream 交给
+runtime。便利重载通过 `detail::currentHandle()` 调用显式入口。参照
+[bitwise.cpp](../src/core/bitwise.cpp)和 [C++ 接口](cpp-operators.md#explicit-and-convenience-calls)。
 
-普通算子复用 runtime 和 backend plugin；它们负责缓存、编译通信、二进制加载和
-设备启动。只有新算子需要现有协议无法表达的参数或执行能力时，才扩展这些公共层。
+调用方预分配 `dst`，并持有图像设备内存和 native stream，直到异步工作完成。
+定义算子的 dtype、通道、饱和或舍入、mask、pitch、ROI 及别名语义。
+见[操作数与 stream](cpp-operators.md#operands-and-streams)及[数值规则](numerical-tolerance.md)。
 
-## 1. 明确接口语义并声明
+## 2. 构造 LoweredOp
 
-先确定输入输出类型、通道与布局、饱和或舍入规则，以及 mask、标量、缩放和重叠
-存储的语义。接口声明与实际 kernel 能力一致；尚未实现的重载不要先暴露。
-
-按 OpenCV 模块归属选择 `include/flagcv/core.hpp` 或 `imgproc.hpp`，保持操作数
-顺序，以 `Handle&` 开头，以带默认值的 `Stream` 结尾。`GpuMat` 不拥有设备内存，
-`dst` 使用 const 引用，调用方负责预分配输出。
-
-以 array-array 按位操作的接口形式为例：
-
-```cpp
-void bitwise_and(Handle& handle, const GpuMat& src1, const GpuMat& src2,
-                 const GpuMat& dst, Stream stream = nullptr);
-```
-
-## 2. Lowering：校验并构造参数
-
-在 `src/lowering/lowering.hpp` 声明 lowering，在 `src/lowering/<family>.cpp`
-实现。同族算子可以复用 lowering 和编译期 mode，但应明确每个 mode 的类型限制。
-可参考 [pointwise.cpp](../src/lowering/pointwise.cpp) 和
-[flip.cpp](../src/lowering/flip.cpp)。
-
-在进入 runtime 前完成校验，包括：
-
-- 空输入、非正尺寸、depth 和通道数限制。
-- 输入输出的尺寸、类型与通道是否匹配。
-- 基地址按元素大小对齐，pitch 足以容纳一行。
-- 原地操作与部分重叠是否安全；重排类操作尤其需要拒绝读写竞争。
-- 尺寸、索引和 stride 的整数范围。
-
-使用 `to_spec(image, "name")` 生成 `ImageSpec`，按需要调用
-`require_same_layout()` 等校验辅助函数。公开 API 的 pitch 单位是字节；
-`GpuMat::row_stride()` 转换后的 `ImageSpec::row_stride` 单位是元素。
-
-`LoweredOp` 保存 kernel 注册名、按 kernel 参数顺序排列的图像描述（含设备地址）和参数。例如逐元素
-操作可以按下列顺序构造参数（省略前面的校验）：
+在 `src/lowering/lowering.hpp` 声明 lowering，并在同族实现中用
+`to_spec()` 和 `require_same_layout()` 等辅助函数校验尺寸、dtype、通道、
+基地址对齐、独立 pitch 及索引范围。检查原地别名和 ROI 重叠，防止读写竞争。
+公开 API 的 pitch 以字节计，`ImageSpec::row_stride` 以元素计。可选 mask
+是同尺寸单通道 8U，零值处保留已初始化的目标像素。参照
+[pointwise.cpp](../src/lowering/pointwise.cpp)和 [flip.cpp](../src/lowering/flip.cpp)。
 
 ```cpp
 LoweredOp op;
@@ -79,48 +44,17 @@ op.add_constexpr("CHANNELS", s1.channels);
 | 方法 | 传给 kernel 的方式 | 缓存特化规则 |
 | --- | --- | --- |
 | `add_param` | 运行期 i32/i64 参数 | 按整数类型特化，不按具体数值特化 |
-| `add_hinted_param` | 运行期参数，附带对齐提示 | 在类型之外，按是否能被 16 整除特化 |
+| `add_hinted_param` | 运行期参数，附带整除提示 | 在类型之外，按是否能被 16 整除特化 |
 | `add_constexpr` | 编译期常量 | 具体数值进入缓存 key |
 
 模式和通道数这类小集合适合 constexpr。尺寸与 stride 使用运行期参数；影响
 向量化的 width、row stride 可加 divisibility hint。图像内容不进入缓存 key。
 
-## 3. C++ 入口：lowering 后调用 launch
+## 3. 实现 kernel 并登记编译计划
 
-在 `src/core/<family>.cpp` 或 `src/imgproc/<family>.cpp` 实现公开函数，包含
-公开头文件、`src/lowering/lowering.hpp` 和 `src/runtime/runtime.hpp`。
-入口调用 lowering，将图像描述、参数和 stream 传给 runtime。现有代码的形式如下：
-
-```cpp
-void bitwise_and(Handle& handle, const GpuMat& src1, const GpuMat& src2,
-                 const GpuMat& dst, Stream stream) {
-  launch_pointwise(handle, src1, src2, dst, nullptr, PointwiseMode::kAnd,
-                   stream);
-}
-```
-
-新增便利重载时，保持操作数和 stream 合同不变，传入
-`detail::currentHandle()` 取得的线程本地 Handle，直接调用显式重载。参考
-[bitwise.cpp](../src/core/bitwise.cpp)；不要另建 lowering、registry 或 launch 路径。
-
-runtime 按 `op.images` 的声明顺序生成设备参数。操作数校验留在 lowering，平台调优留在 provider。
-
-## 4. Triton kernel：提供可编译的参数签名
-
-Python wrapper 里的 `numel()`、shape 查询、grid 计算和 JIT 启动不能直接作为
-C++ 的编译入口。C++ registry 指向 `@triton.jit` 函数；把 wrapper 所需的元数据
-显式放进 lowering 参数，并把 grid 与调优参数交给编译计划。
-
-通用实现放在 `kernels/common/<family>.py`。Torch 输入准备和调用适配放在内部
-评测模块。扩展独立行距、多通道或 mask 时，覆盖 C++ 分派使用的变体。
-
-参数表必须严格按以下顺序排列：
-
-1. 每个 `op.images` 对应的 `<ImageSpec.name>_ptr`。
-2. `op.params` 中的参数，名称和顺序完全一致，constexpr 明确标注。
-3. 编译计划提供的调优 constexpr，例如 `BLOCK_X`、`BLOCK_Y`。
-
-与上面的 `my_op` lowering 对应的签名为：
+在 `kernels/common/<family>.py` 实现可直接编译的 `@triton.jit` 入口。
+参数依次为 `op.images` 对应的 `<ImageSpec.name>_ptr`、与 lowering 同名同序的
+`op.params`、编译计划提供的调优 constexpr。
 
 ```python
 @triton.jit
@@ -135,13 +69,11 @@ def my_op_kernel(
     ...
 ```
 
-编译器 `_check_arguments()` 会核对参数名和顺序。kernel 的访存还需要覆盖 tile
-边界、独立行距和通道交错，避免写入行尾 padding。可参考
+编译器检查参数名和顺序。用足够宽的整数计算行偏移，处理 tile 边界、独立行距和
+交错通道，保护 padding，并将可选 mask 合并到 store 谓词。参照
 [pointwise.py](../kernels/common/pointwise.py)。
 
-## 5. Kernel 注册和编译计划
-
-在 `kernels/registry.json` 的 `kernels` 数组中增加：
+在 [kernel registry](../kernels/registry.json) 的 `kernels` 数组中加入条目：
 
 ```json
 {
@@ -152,12 +84,9 @@ def my_op_kernel(
 }
 ```
 
-`name` 必须等于 `op.kernel`，`source` 相对该 registry 所在目录，`function`
-必须是可直接编译的 JIT 函数。
-
-优先复用已有族的 plan。新族的 plan 登记到 `compiler/flagcv_codegen/providers.py`。
-如 JIT 入口导入共享源码，将路径放入条目的 `dependencies` 列表，使编译身份和
-安装包覆盖该依赖。以下为按行分块的 plan 示例。
+`name` 与 `op.kernel` 一致，`source` 相对 registry 目录，`function` 指向
+JIT 入口。将导入的共享源码列入 `dependencies`，纳入编译身份和安装包。
+优先复用现有 plan，新 plan 登记到 [providers.py](../compiler/flagcv_codegen/providers.py)。
 
 ```python
 def plan_my_op(request, facts):
@@ -175,59 +104,31 @@ def plan_my_op(request, facts):
 PLANS["my_op"] = plan_my_op
 ```
 
-这个 plan 示例采用保守的元素块大小；具体选择应考虑操作数 depth 和平台资源
-限制。`tuning` 的 key 要与 kernel 尾部 constexpr 完全一致，grid 中引用的名字
-必须来自 lowering 参数。运行期尺寸值不会发送给编译进程，runtime 根据 plan
-返回的表达式计算实际 grid；不要在 provider 中读取请求里不存在的 width 数值。
+`tuning` 的键与尾部 constexpr 一致。grid 表达式引用 lowering 参数，由
+runtime 代入实际尺寸计算。Provider 根据设备约束和编译期参数选 tile 与 warp。
+平台 registry 优先，命中后编译失败直接报告。见
+[kernel 解析](architecture.md#kernel-resolution)和 [Scratch ABI](architecture.md#scratch-abi-qualification)。
 
-`backends/<platform>/compiler.py` 定义设备目标、编译器资格、调优和 scratch
-ABI 规则。`identify()` 提供编译身份摘要，包含 registry、直接源码和共享依赖。
+## 4. 接入构建与验证
 
-默认先查 `backends/<platform>/kernels/registry.json`，再查公共 registry。
-平台注册具有排他性：命中后失败会直接报错，不会回退公共 kernel。
-只有需要平台实现时才增加平台 kernel 和 registry 条目。确认插件报告的 target、
-已安装的 Triton 编译后端及二进制格式一致；注册成功本身不代表设备链路已验证。
+新增 C++ 源文件加入 [src/CMakeLists.txt](../src/CMakeLists.txt) 的
+`add_library(flagcv ...)`。公开头文件和公共 kernel 由现有安装规则打包。
+C++ 用公开 API、Python 用独立参考与 OpenCV CPU 核对。覆盖 dtype、通道、尺寸、
+pitch、ROI、mask、原地操作、stream 及输入和 guard 字节。见[测试指南](testing.md)、
+[性能测试](benchmark.md)和[贡献指南](../CONTRIBUTING.md)，同步[算子清单](operators.md)。
 
-## 6. 接入构建与验证
+### Python 评测与候选注入
 
-将新增入口和 lowering 源文件加入 `src/CMakeLists.txt` 的 `add_library(flagcv ...)`。
-如果扩展已有族文件，无需重复添加。头文件由现有安装规则导出，通用 Python kernel
-也由现有 `kernels/common/` 安装规则打包。
-
-C++ 精度测试通过公开 API 调用，在 `tests/cpp` 接入 OpenCV CPU 参考和
-对应平台的显存、拷贝及 stream。Python 测试使用该算子的 OpenCV CPU 参考。
-按 dtype、通道、尺寸、pitch、ROI、mask、边界和 stream 建矩阵，单独比较输入
-与输出 guard 字节。按[性能测试](benchmark.md)收集受影响路径的逐用例证据，并
-更新[算子清单](operators.md)。
-
-复跑见[测试指南](testing.md)，合入要求见[贡献指南](../CONTRIBUTING.md)。
-
-## 扩展 mask 和标量时的约定
-
-mask 表示“不写”，被排除的目标像素保留原值。使用单通道 8U mask，并将 mask
-合并到 store 谓词；调用方需初始化 `dst`。可选 mask 的图像描述、指针及参数签名
-必须在 lowering、入口和 kernel 之间保持一致。
-
-标量操作数可采用调用方提供的设备 buffer，让通道值在运行期加载；不要把每次
-调用的像素值编码进 constexpr。标量 buffer 的描述与索引规则需要明确实现，
-不能直接套用会要求图像尺寸相等的 array-array lowering。
-
-## Python 评测与候选注入
-
-1. 在 `reference/<op>.py` 实现独立的 OpenCV CPU 参考，用 `tests/test_<op>.py`
-   测试。在 [kernel candidate adapter](../helpers/kernel_candidate.py) 接入参数编码和
-   prepared launch，使 `--builtin` 按同一 registry、provider 和专门化编译，不为评测另写 kernel。
-2. 在 [统一 workload](../workloads/core.py) 登记 Core 配置，按
-   [workloads/add.py](../workloads/add.py) 提供 Python 输入构造，由 Python benchmark
-   和 baseline recipe 共用；C++ 从同一 Core 定义生成用例。参照
-   [add benchmark](../benchmark/test_add_benchmark.py) 接入 pytest marker 和公共 runner。
-3. 有等价的 OpenCV CUDA 比较器时，更新 bridge 和 Python adapter，并按
-   [baseline/add.py](../baseline/add.py) 接入 recipe。共用
-   [recipe helper](../baseline/__recipe.py) 的用例、配置和预分配输出的正确性预检；
-   不把语义或分配边界不等价的实现登记为原生比较器。
-4. 同步 [Optest 算子元数据](../conf/operators.yaml) 的算子 ID、pytest marker
-   （见 [pytest.ini](../pytest.ini)）与 recipe 名。用下方命令核对用例，适用时再按
-   [NVIDIA 指南](nvidia-validation.md#单算子原生基线采集)检查单算子采集。
+1. 在 `reference/<op>.py` 实现 OpenCV CPU 参考，在 `tests/test_<op>.py`
+   接入正确性测试，在 [candidate adapter](../helpers/kernel_candidate.py)
+   接入参数编码和 prepared launch。
+2. 在 [Core workload](../workloads/core.py) 登记配置。参考
+   [输入构造](../workloads/add.py)和 [benchmark 入口](../benchmark/test_add_benchmark.py)。
+   Python benchmark 与采集 recipe 共用输入定义，C++ 用例从同一 Core 定义生成。
+3. 有语义等价、同 stream 写入预分配输出的原生比较器时，按
+   [recipe 示例](../baseline/add.py)接入，并复用[正确性预检](../baseline/__recipe.py)。
+   同步[算子元数据](../conf/operators.yaml)、[pytest marker](../pytest.ini)
+   和 recipe 名。采集命令见 [NVIDIA 指南](nvidia-validation.md#benchmarking)。
 
 使用算子的 `@pytest.mark.OP` 选择工作负载和 OpenCV CPU 参考。
 `--builtin` 使用生产编译和分派配置。使用 `--override OP:FILE[:FUNCTION]`

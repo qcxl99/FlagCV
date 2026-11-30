@@ -50,20 +50,7 @@ cmake --build build-consumer-amd --parallel
 安装包和性能时，使用 `tools/check_merge.py --profile amd` 或 `--profile hygon`，
 传入对应的 `--hip-dir`、`--opencv-dir` 和新的 `--output` 目录。
 
-## Python 原生比较覆盖
-
-`--baseline auto` 的 `aten_hip_out` 仅在核实为 Hygon BW1000（`BW`、`gfx936`、
-80 CU）的设备上启用。合格域是同卡、同形状、紧凑单通道、无掩码的 `uint8`
-AND/NOT 和 `float32` add/subtract/单位缩放 multiply。操作数须有独立存储、零
-storage offset 和 16 字节对齐的基地址。逐例与 OpenCV CPU 核对；候选须在当前
-stream 上写入预分配输出。外部候选可复用合格的 prepared launcher；未经验证的
-callable 边界或域外的 `out=` 用例仍为 `pending`。见 [ATen adapter](../adapters/aten_hip.py)。
-运行验证或计时失败为 `failed`。`uint8` 算术回绕而非饱和，`torch.flip` 会分配
-输出，均不等价。这是 Python 比较资格，不是 C++ API 资格。
-
-W7900D 和 BW1101 的 ATen 比较器未启用。没有合格原生比较时仍记录实测延迟；
-用 `--base-data PATH` 提供 Optest 外部基线，比较规则见[性能测试](benchmark.md)。
-资源系数由 Optest 按实测维护，不将设备理论规格填入系数数据库。
+原生性能比较器和用例范围见[性能测试](benchmark.md#python-原生比较覆盖)。
 
 ## Scratch ABI
 

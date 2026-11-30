@@ -29,11 +29,9 @@ Two registries are consulted, in order:
 1. `backends/<platform>/kernels/registry.json`
 2. `kernels/registry.json` (common Triton kernels)
 
-Platform registration is **exclusive**. Once a platform claims an operator,
-a failure there is reported to the caller — the common kernel is never silently
-tried as a fallback. So every constraint a platform kernel imposes (depth,
-channel count, alignment) must be checked in that platform's `compiler.py`
-before compilation, not discovered during it.
+A platform registration takes precedence and reports failures directly to the
+caller. The platform's `compiler.py` checks kernel constraints such as depth,
+channel count, and alignment before compilation.
 
 ## Compile and launch path
 
@@ -134,9 +132,8 @@ folding the mask into the store predicate, never with
 
 ## Memory ownership
 
-`flagcv::GpuMat` is a non-owning view; FlagCV does not allocate or free the
-caller's image buffers. This is an ownership contract for FlagCV, not a claim
-about OpenCV's `cv::cuda::GpuMat`, which can also wrap external memory.
+`flagcv::GpuMat` views image buffers whose allocation and release are managed
+by the caller.
 Keep all buffers, the stream and the Handle alive until queued work completes.
 Use separate Handles for simultaneous calls from different host threads.
 See [C++ operator interfaces](cpp-operators.md) for overlap and operand rules.

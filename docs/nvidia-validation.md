@@ -17,7 +17,7 @@ export FLAGCV_PYTHON="$(command -v python)"
 ```
 
 确认输出版本与上述 pin 一致，且 `triton.__file__` 指向这份 wheel
-安装的 `triton/__init__.py`，而不是另一个 Triton 安装。
+安装的 `triton/__init__.py`。
 
 ## 构建和测试
 
@@ -44,59 +44,40 @@ CUDA_VISIBLE_DEVICES="$GPU_UUID" python tools/check_merge.py --profile nvidia \
   --opencv-dir "$OpenCV_DIR" --output /tmp/flagcv-nvidia
 ```
 
-## 单算子原生基线采集
+### Scratch ABI
 
-从 FlagCV 源码根目录执行。Bridge 复用调用方的预分配输出和原生 stream。
-使用含 [portable collector 注册](https://github.com/qcxl99/optest/commit/baf494fdc70d9a25506c6717a3cfcc4c0666564d)
-的 Optest checkout，同时包含[采集器兼容修复](https://github.com/qcxl99/optest/commit/f8439d47bd10e2afd682566d220625923728ea8d)。
-采集器须支持从启动开始按 NVTX 区间匹配，并识别当前 NCU CSV 的时长和字节单位。实际采集还需可读硬件计数器的 `ncu`。先用小
-kernel 验证能生成和读回报告。容器中的 `libcuda.so.1` 和 PTX JIT 编译库
-须与宿主驱动匹配。
+[PTX 产物校验](../compiler/flagcv_codegen/scratch_abi.py)要求两种 scratch
+大小显式为零，并核对两个尾部 64 位指针的参数布局。Runtime 在加载前核对尾参数
+数量。见[通用 ABI 合同](architecture.md#scratch-abi-qualification)。
+
+## Benchmarking
+
+从 FlagCV 源码根目录运行。选择 `GPU_UUID`，将 `OP` 设为
+[算子元数据](../conf/operators.yaml)中的 ID，将 `REFERENCE_CHIP` 设为设备名称
+去掉 `NVIDIA ` 前缀后的值。原生对照通过 bridge 写入调用方预分配的输出，
+并使用调用方的 stream。
 
 ```sh
 cmake -S adapters/opencv_cuda -B build-opencv-cuda -DOpenCV_DIR="$OpenCV_DIR"
 cmake --build build-opencv-cuda --parallel
 export FLAGCV_OPENCV_LIBRARY="$PWD/build-opencv-cuda/libflagcv_opencv_cuda.so"
-COLLECT=/path/to/optest/src/nv_baseline/collect_registered.py
-REFERENCE_CHIP='H100 80GB HBM3'
-python "$COLLECT" FlagCV "$PWD" --reference-chip "$REFERENCE_CHIP" --ops add --plan
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
-  --reference-chip "$REFERENCE_CHIP" --ops add --check
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
-  --reference-chip "$REFERENCE_CHIP" --ops add \
-  --output /tmp/flagcv-add-baseline.json --report-dir /tmp/flagcv-add-ncu
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
-  --reference-chip "$REFERENCE_CHIP" --ops add,subtract,multiply,bitwise_and,bitwise_not,flip \
-  --output /tmp/flagcv-h100-baseline.json --report-dir /tmp/flagcv-h100-ncu
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m pytest -q benchmark --builtin --device cuda:0 \
-  --benchmark-profile default --base-data /tmp/flagcv-h100-baseline.json \
-  --record json --output /tmp/flagcv-h100-core.json
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m pytest -q benchmark -m "$OP" \
+  --builtin --device cuda:0 --baseline auto --record json --output /tmp/flagcv-core.json
 ```
 
-`--plan` 解析注册和命令，无需 GPU。`--check` 只运行环境预检与单用例功能检查。
-显式指定 `--reference-chip`，使采集独立于 Optest checkout 的默认配置。
-参考标签须与设备名称去掉 `NVIDIA ` 前缀后的值一致。H20 复现使用
-`--reference-chip H20` 并指定单独的输出文件。物理设备由
-`CUDA_VISIBLE_DEVICES` 选择，每次采集使用新报告目录。
-对照原生延迟与候选耗时使用相同的非 Graph 计时协议。冷缓存 NCU 报告用来
-记录资源证据。等效换算需要与实际参考卡匹配的实测系数。缺系数时记录原始
-比值和原因，保留可用的同卡 OpenCV CUDA 正式对照。结果字段见[性能测试](benchmark.md)。
+加入 `--base-data PATH` 可读取[已发布基线](benchmark.md#原生与外部比较)。
+重新采集时，使用该基线对应的 Optest checkout 中的通用注册入口。采集需要能
+读取硬件计数器的 Nsight Compute (`ncu`)；容器中的 `libcuda.so.1` 和 PTX
+JIT 编译库须与宿主驱动匹配。为每次采集指定新的输出和报告目录。
 
-## 设备验证
+```sh
+COLLECT=/path/to/optest/src/nv_baseline/collect_registered.py
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
+  --reference-chip "$REFERENCE_CHIP" --ops "$OP" \
+  --output /tmp/flagcv-native-baseline.json --report-dir /tmp/flagcv-native-ncu
+```
 
-两款 SM90 设备均使用 CUDA 12.8.93 和 FlagTree `0.7.1.dev20261125` 完成六算子实卡功能及安装与集成测试。
+可选 `--plan` 在 Host 上解析注册和命令，或用 `--check` 做环境预检和单用例功能验证。
+省略 `--ops` 可采集全部已注册用例。计时、结果字段和换算规则见[性能测试](benchmark.md)。
 
-| 设备 | 原生对照与验证资料 |
-| --- | --- |
-| H100 80GB HBM3 | OpenCV CUDA，[H100 基线与 NCU 指标](https://github.com/qcxl99/optest/blob/7ac541791353beafb617b8ab85fe25647e2ca4a5/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json) |
-| H20 | OpenCV CUDA，[H20 历史结果](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md) |
-
-已有 H100 基线可通过 `--base-data` 直接读取。
-
-## Scratch ABI
-
-[产物校验](../compiler/flagcv_codegen/scratch_abi.py)要求 global 和 profile
-scratch 大小均显式为零，并比对 PTX 入口的参数布局，包括两个尾部 64 位指针；
-Runtime 在加载前核对尾参数数量。见[通用合同](architecture.md#scratch-abi-qualification)。
-
-设备验证与采集状态见[平台支持清单](operators.md#平台支持范围)。
+设备验证范围见[平台支持清单](operators.md#平台支持范围)。

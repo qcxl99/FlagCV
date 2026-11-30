@@ -21,11 +21,11 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 
 | 后端 / 设备 | 工具链与状态 |
 | --- | --- |
-| `amd` / W7900D | ROCm 7.2.4、FlagTree `0.7.0+amd3.6`、`gfx1100` wave32。功能及安装与集成测试已通过，未启用 ATen 原生比较。 |
-| `hygon` / BW1000 | DTK 26.04、FlagTree `0.7.0+hcu3.6`、`gfx936` wave64。功能及安装与集成测试已通过，ATen 仅在[限定 Python 域](hip-validation.md#python-原生比较覆盖)可用。 |
-| `hygon` / BW1101 | DTK 26.10、FlagTree `0.7.1a1+hcu3.6`、`gfx938` wave64。功能及安装与集成测试已通过，ATen 原生比较待验证、未启用。 |
-| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、PTX Scratch ABI、安装与集成、同卡 OpenCV CUDA 对照通过。见 [设备验证与基线](nvidia-validation.md#设备验证)。 |
-| `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`。六算子实卡运行、安装及同卡对照通过。Optest 原生延迟已补采，NCU 计数器未取得。见 [设备验证与历史结果](nvidia-validation.md#设备验证)。 |
+| `amd` / W7900D | ROCm 7.2.4、FlagTree `0.7.0+amd3.6`、`gfx1100` wave32。功能及安装与集成测试已通过。 |
+| `hygon` / BW1000 | DTK 26.04、FlagTree `0.7.0+hcu3.6`、`gfx936` wave64。功能及安装与集成测试已通过。 |
+| `hygon` / BW1101 | DTK 26.10、FlagTree `0.7.1a1+hcu3.6`、`gfx938` wave64。功能及安装与集成测试已通过。 |
+| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、PTX Scratch ABI、安装与集成通过。 |
+| `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、安装与集成通过。[H20 历史结果](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md)。 |
 | `iluvatar` | Preview：提供 CoreX 后端，原生执行待验证。 |
 | `mthreads` | Preview：提供 MUSA 后端，原生执行待验证。 |
 | `thead` | Preview：提供 PPU 后端，原生执行待验证。 |
@@ -34,9 +34,9 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 AMD/Hygon 功能验证覆盖双设备 C++ API（含便利重载）、外部原生 stream、SDK 设备
 状态恢复、Python 评测和安装包集成。见[固定版本的 HIP 验证记录](https://github.com/qcxl99/FlagCV/blob/adc01fda1014a530f2a844ad28746829e46a2da0/docs/hip-validation.md#六算子整改验证)。
 
-[AMD/Hygon 指南](hip-validation.md) · [NVIDIA 指南](nvidia-validation.md)。
+[AMD/Hygon 指南](hip-validation.md) · [NVIDIA 指南](nvidia-validation.md) · [原生比较覆盖](benchmark.md#python-原生比较覆盖)。
 
 ### Preview 资格
 
 Preview 后端应核对实际编译器、产物参数布局及 scratch 语义，并完成设备上的公开
-API 验证；仅能构建插件不是原生执行资格。
+API 验证。
