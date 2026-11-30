@@ -24,8 +24,8 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 | `amd` / W7900D | ROCm 7.2.4、FlagTree `0.7.0+amd3.6`、`gfx1100` wave32。功能及安装与集成测试已通过，未启用 ATen 原生比较。 |
 | `hygon` / BW1000 | DTK 26.04、FlagTree `0.7.0+hcu3.6`、`gfx936` wave64。功能及安装与集成测试已通过，ATen 仅在[限定 Python 域](hip-validation.md#python-原生比较覆盖)可用。 |
 | `hygon` / BW1101 | DTK 26.10、FlagTree `0.7.1a1+hcu3.6`、`gfx938` wave64。功能及安装与集成测试已通过，ATen 原生比较待验证、未启用。 |
-| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、PTX Scratch ABI、安装与集成、同卡 OpenCV CUDA 对照通过。见 [H100 验证与基线](nvidia-validation.md#h100-80gb-hbm3-支持状态)。 |
-| `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`。六算子实卡运行、安装及同卡对照通过。Optest 原生延迟已补采，NCU 计数器未取得。见 [H20 验证与历史记录](nvidia-validation.md#h20-支持状态)。 |
+| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、PTX Scratch ABI、安装与集成、同卡 OpenCV CUDA 对照通过。见 [设备验证与基线](nvidia-validation.md#设备验证)。 |
+| `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`。六算子实卡运行、安装及同卡对照通过。Optest 原生延迟已补采，NCU 计数器未取得。见 [设备验证与历史结果](nvidia-validation.md#设备验证)。 |
 | `iluvatar` | Preview：提供 CoreX 后端，原生执行待验证。 |
 | `mthreads` | Preview：提供 MUSA 后端，原生执行待验证。 |
 | `thead` | Preview：提供 PPU 后端，原生执行待验证。 |

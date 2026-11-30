@@ -82,24 +82,16 @@ CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m pytest -q benchmark --builtin --devic
 记录资源证据。等效换算需要与实际参考卡匹配的实测系数。缺系数时记录原始
 比值和原因，保留可用的同卡 OpenCV CUDA 正式对照。结果字段见[性能测试](benchmark.md)。
 
-## H100 80GB HBM3 支持状态
+## 设备验证
 
-单卡 SM90，驱动 580.126.20，CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、
-Torch `2.13.0+cu130` 和 OpenCV 5.0.0。已验证六算子实卡运行、安装包迁移与集成、
-同卡 OpenCV CUDA 对照，以及 92 例 Python Core 与 C++ 的实际分派一致性。
+两款 SM90 设备均使用 CUDA 12.8.93 和 FlagTree `0.7.1.dev20261125` 完成六算子实卡功能及安装与集成测试。
 
-[Optest 的 H100 基线](https://github.com/qcxl99/optest/blob/7ac541791353beafb617b8ab85fe25647e2ca4a5/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json)
-包含 92 例原生延迟及单次冷缓存 NCU 报告索引。使用 `--base-data` 读取。
-缺少同型号实测系数时保留延迟和可比的原始速度比，等效性能留空。
+| 设备 | 原生对照与验证资料 |
+| --- | --- |
+| H100 80GB HBM3 | OpenCV CUDA，[H100 基线与 NCU 指标](https://github.com/qcxl99/optest/blob/7ac541791353beafb617b8ab85fe25647e2ca4a5/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json) |
+| H20 | OpenCV CUDA，[H20 历史结果](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md) |
 
-## H20 支持状态
-
-2026-11-27 在 SM90 上使用驱动 595.58.03、CUDA 12.8.93、FlagTree
-`0.7.1.dev20261125`、Torch `2.10.0+cu128` 和 OpenCV 5.0.0 验证六算子、
-安装与集成及同卡 OpenCV CUDA 对照。Optest 补采 92 例原生延迟，NCU 计数器不可用。
-
-[2026-11-25 H20 基线归档](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md)
-记录当时的环境和计时协议，并链接固定版本的双卡原始结果和冻结用例清单。
+已有 H100 基线可通过 `--base-data` 直接读取。
 
 ## Scratch ABI
 

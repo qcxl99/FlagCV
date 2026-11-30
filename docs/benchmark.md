@@ -12,7 +12,7 @@ python -m pytest benchmark -m add --builtin --device cuda:0 \
   --baseline auto --record json --output /tmp/flagcv-add.json
 
 python -m pytest benchmark -m add --builtin --device cuda:0 \
-  --baseline auto --base-data /path/to/optest/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json \
+  --baseline auto --base-data /path/to/optest/data/op_flagcv_perf_baseline.json \
   --record json --output /tmp/flagcv-add-with-baseline.json
 ```
 
@@ -44,7 +44,7 @@ launch 或缓存限制、合并采样多次调用、无法判断资源或缺必�
 [NVIDIA 指南](nvidia-validation.md#单算子原生基线采集)。`tools/check_merge.py`
 也接受 `--base-data` 和 `--target-profile`。
 
-已发布的外部基线由 Optest 维护，文件见[平台验证记录](nvidia-validation.md#h100-80gb-hbm3-支持状态)。
+通过 `--base-data` 指定已发布的 Optest 基线文件，文件链接见[设备验证](nvidia-validation.md#设备验证)。
 验证报告和原始测量可随 PR 上传，或保存到 CI artifacts 或持久结果存储。
 
 ## Python 计时协议
