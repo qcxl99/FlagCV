@@ -44,12 +44,6 @@ CUDA_VISIBLE_DEVICES="$GPU_UUID" python tools/check_merge.py --profile nvidia \
   --opencv-dir "$OpenCV_DIR" --output /tmp/flagcv-nvidia
 ```
 
-### Scratch ABI
-
-[PTX 产物校验](../compiler/flagcv_codegen/scratch_abi.py)要求两种 scratch
-大小显式为零，并核对两个尾部 64 位指针的参数布局。Runtime 在加载前核对尾参数
-数量。见[通用 ABI 合同](architecture.md#scratch-abi-qualification)。
-
 ## Benchmarking
 
 从 FlagCV 源码根目录运行。选择 `GPU_UUID`，将 `OP` 设为

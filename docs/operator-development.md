@@ -107,7 +107,7 @@ PLANS["my_op"] = plan_my_op
 `tuning` 的键与尾部 constexpr 一致。grid 表达式引用 lowering 参数，由
 runtime 代入实际尺寸计算。Provider 根据设备约束和编译期参数选 tile 与 warp。
 平台 registry 优先，命中后编译失败直接报告。见
-[kernel 解析](architecture.md#kernel-resolution)和 [Scratch ABI](architecture.md#scratch-abi-qualification)。
+[kernel 解析](architecture.md#kernel-resolution)和[编译与执行](architecture.md#compile-and-launch-path)。
 
 ## 4. 接入构建与验证
 

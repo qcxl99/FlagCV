@@ -1,13 +1,13 @@
 # FlagCV Architecture
 
-FlagCV exposes OpenCV-style C++ APIs and uses caller-managed image buffers.
+FlagCV exposes C++ APIs and uses caller-managed image buffers.
 Each call submits an operator to a caller-owned native stream. The runtime
 invokes compilation on a cache miss.
 
 ## Layers
 
 ```text
-include/flagcv/        public C++ API (OpenCV-style)
+include/flagcv/        public C++ API
       |
 src/core/              operator-family entry points
       |
@@ -56,6 +56,9 @@ plugin reports the compile target (`cuda:90:32`), so the compiler imports no
 framework and needs no GPU. The protocol is one JSON object per line; it is
 documented in `compiler/flagcv_codegen/main.py`.
 
+The runtime launches compiled Triton kernels using the argument layout verified
+by the compiler. Supported kernels require no additional scratch buffers.
+
 Each compiler exchange uses a monotonic deadline for writing and reading.
 `FLAGCV_COMPILER_TIMEOUT_MS` defaults to 120000 ms. A timeout discards the
 protocol connection, terminates the compiler's process group and attempts
@@ -97,20 +100,6 @@ compiler process (default `python3`). Kernels, the compiler and platform
 providers are found under `FLAGCV_DATA_DIR`, else the installed data directory
 relative to libflagcv, else the source tree it was built from. Plugins are found under
 `FLAGCV_PLUGIN_DIR`, else `flagcv/` next to libflagcv, else the build tree.
-
-## Scratch ABI qualification
-
-FlagCV does not provision kernel scratch buffers. A qualified provider must
-verify the artifact's argument layout and show that no scratch storage is
-required. The compiler reports the verified trailing scratch argument count;
-the runtime rejects a mismatch with the plugin's ABI before loading the
-artifact. The runtime passes null pointers for the qualified unused slots.
-Internal Python evaluation shares registry, specialization and provider
-validation, but launches through the selected FlagTree distribution.
-
-See the [NVIDIA](nvidia-validation.md#scratch-abi) and
-[AMD/Hygon](hip-validation.md#scratch-abi) artifact checks and the
-[platform inventory](operators.md#平台支持范围) for qualification status.
 
 ## Units: pitch vs stride
 

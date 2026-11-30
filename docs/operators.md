@@ -24,7 +24,7 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 | `amd` / W7900D | ROCm 7.2.4、FlagTree `0.7.0+amd3.6`、`gfx1100` wave32。功能及安装与集成测试已通过。 |
 | `hygon` / BW1000 | DTK 26.04、FlagTree `0.7.0+hcu3.6`、`gfx936` wave64。功能及安装与集成测试已通过。 |
 | `hygon` / BW1101 | DTK 26.10、FlagTree `0.7.1a1+hcu3.6`、`gfx938` wave64。功能及安装与集成测试已通过。 |
-| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、PTX Scratch ABI、安装与集成通过。 |
+| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、安装与集成通过。 |
 | `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。六算子实卡运行、安装与集成通过。[H20 历史结果](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md)。 |
 | `iluvatar` | Preview：提供 CoreX 后端，原生执行待验证。 |
 | `mthreads` | Preview：提供 MUSA 后端，原生执行待验证。 |

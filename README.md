@@ -4,9 +4,9 @@
 
 FlagCV is part of [FlagOS](https://flagos.io/), a fully open-source system software stack designed to unify the model–system–chip layers and foster an open and collaborative ecosystem.
 
-FlagCV is a high-performance, cross-platform computer vision operator library implemented in the [Triton](https://github.com/triton-lang/triton) language. It aims to provide optimized implementations of common image processing operators, including color conversion, filtering, geometric transformations, and arithmetic operations, through OpenCV-style C++ APIs.
+FlagCV is a high-performance, cross-platform computer vision operator library implemented in [Triton](https://github.com/triton-lang/triton). It provides optimized implementations of common computer vision operators through unified C++ APIs.
 
-Built on [FlagTree](https://github.com/flagos-ai/flagtree), FlagCV uses backend-neutral kernels and hardware-specific optimizations to accelerate computer vision workloads across diverse hardware platforms.
+Built on [FlagTree](https://github.com/flagos-ai/flagtree), FlagCV provides common kernels and hardware-specific optimizations across diverse hardware platforms.
 
 ## Quick Start
 
@@ -57,7 +57,7 @@ This example runs the default test suite. See [Testing](docs/testing.md) for the
 
 ### Use from C++
 
-FlagCV provides OpenCV-style C++ interfaces with explicit device selection and optional native streams.
+FlagCV C++ APIs support explicit device selection and optional native streams.
 
 `CMakeLists.txt`:
 

@@ -10,7 +10,7 @@ registry 和公版 Triton kernel，厂商专用逻辑放在对应 backend。复�
 
 Python 用 `snake_case` 函数和变量名、`UPPER_CASE` 常量名；可用仓库的
 [Flake8 配置](.flake8)做本地检查。C++ 使用 C++17，沿用相邻文件风格：
-公开类名和类型名用 `PascalCase`，现有算子名与 OpenCV 风格 API 保持一致，
+公开类名和类型名用 `PascalCase`，现有算子沿用与 OpenCV 一致的命名，
 内部 helper 通常用 `snake_case`。启用构建警告并优先维持现有接口约定。
 
 ## 测试和性能

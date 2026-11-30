@@ -51,11 +51,3 @@ cmake --build build-consumer-amd --parallel
 传入对应的 `--hip-dir`、`--opencv-dir` 和新的 `--output` 目录。
 
 原生性能比较器和用例范围见[性能测试](benchmark.md#python-原生比较覆盖)。
-
-## Scratch ABI
-
-AMD 与 Hygon 使用独立且有界的 Triton 3.6.0 compiler/target 集合。
-[HIP 产物校验](../compiler/flagcv_codegen/scratch_abi.py)检查 LLVM 入口签名、
-两个尾部指针的 `readnone` 和显式为零的 profile scratch。部分 HIP 编译器省略
-global scratch 大小，此时仍须逐产物证明两指针未使用；非零 global scratch 被拒绝。
-通用合同见 [Scratch ABI qualification](architecture.md#scratch-abi-qualification)。
