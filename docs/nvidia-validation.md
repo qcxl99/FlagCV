@@ -48,24 +48,53 @@ CUDA_VISIBLE_DEVICES="$GPU_UUID" python tools/check_merge.py --profile nvidia \
 
 从 FlagCV 源码根目录执行。Bridge 复用调用方的预分配输出和原生 stream。
 使用含 [portable collector 注册](https://github.com/qcxl99/optest/commit/baf494fdc70d9a25506c6717a3cfcc4c0666564d)
-的 Optest checkout；实际检查和采集还需 `ncu` 在 `PATH` 上。
+的 Optest checkout，同时包含[采集器兼容修复](https://github.com/qcxl99/optest/commit/f8439d47bd10e2afd682566d220625923728ea8d)。
+采集器须支持从启动开始按 NVTX 区间匹配，并识别当前 NCU CSV 的时长和字节单位。实际采集还需可读硬件计数器的 `ncu`。先用小
+kernel 验证能生成和读回报告。容器中的 `libcuda.so.1` 和 PTX JIT 编译库
+须与宿主驱动匹配。
 
 ```sh
 cmake -S adapters/opencv_cuda -B build-opencv-cuda -DOpenCV_DIR="$OpenCV_DIR"
 cmake --build build-opencv-cuda --parallel
 export FLAGCV_OPENCV_LIBRARY="$PWD/build-opencv-cuda/libflagcv_opencv_cuda.so"
 COLLECT=/path/to/optest/src/nv_baseline/collect_registered.py
-python "$COLLECT" FlagCV "$PWD" --ops add --plan
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" --ops add --check
-CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" --ops add \
+REFERENCE_CHIP='H100 80GB HBM3'
+python "$COLLECT" FlagCV "$PWD" --reference-chip "$REFERENCE_CHIP" --ops add --plan
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
+  --reference-chip "$REFERENCE_CHIP" --ops add --check
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
+  --reference-chip "$REFERENCE_CHIP" --ops add \
   --output /tmp/flagcv-add-baseline.json --report-dir /tmp/flagcv-add-ncu
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
+  --reference-chip "$REFERENCE_CHIP" --ops add,subtract,multiply,bitwise_and,bitwise_not,flip \
+  --output /tmp/flagcv-h100-baseline.json --report-dir /tmp/flagcv-h100-ncu
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m pytest -q benchmark --builtin --device cuda:0 \
+  --benchmark-profile default --base-data /tmp/flagcv-h100-baseline.json \
+  --record json --output /tmp/flagcv-h100-core.json
 ```
 
-`--plan` 只解析注册和命令，无需 GPU；`--check` 做环境预检与 recipe smoke，不是
-性能采集。默认 `H800` 来自 Optest 注册；换用 H20 时在相应命令中显式添加
-`--reference-chip H20` 并选择 H20。此参数指定参考设备身份，不选择物理卡，
-预检会核对实际设备。缺少合格参考系数时不做等效换算。候选侧复跑及 JSON
-用法见[性能测试](benchmark.md)。
+`--plan` 解析注册和命令，无需 GPU。`--check` 只运行环境预检与单用例功能检查。
+默认 `H800` 来自 Optest 注册。H20 采集使用 `--reference-chip H20`。
+H100 示例中的标签必须与实际设备名称去掉 `NVIDIA ` 前缀后的值一致，
+物理设备由 `CUDA_VISIBLE_DEVICES` 选择。每次采集使用新报告目录。
+对照原生延迟与候选耗时使用相同的非 Graph 计时协议。冷缓存 NCU 报告用来
+记录资源证据。等效换算需要与实际参考卡匹配的实测系数。缺系数时记录原始
+比值和原因，保留可用的同卡 OpenCV CUDA 正式对照。结果字段见[性能测试](benchmark.md)。
+
+## H100 80GB HBM3 验收记录
+
+2026-11-30 在单张 H100 80GB HBM3（SM90）上验证，驱动 580.126.20，CUDA
+12.8.93，Torch `2.13.0+cu130`，OpenCV 5.0.0 和上文指定的 NVIDIA FlagTree。
+从空编译缓存运行功能测试，并将 SDK 安装目录迁移后验证第三方项目使用公开 API。
+C++ Core 包含 112 个显式接口和 3 个便利接口用例。Python Core 包含 92 个
+同卡 OpenCV CUDA 配对，时间样本按默认协议记录。以相同配置逐例运行安装后的 C++ 接口，
+92 个 Python Core 用例的 kernel 入口、specialization、启动网格和 Scratch ABI
+均与 C++ 观察一致。
+
+[Optest 的 H100 基线](https://github.com/qcxl99/optest/blob/7ac541791353beafb617b8ab85fe25647e2ca4a5/data/op_flagcv_h100_80gb_hbm3_perf_baseline.json)
+含实际 H100 的 92 个原生延迟与对应单次冷缓存 NCU 报告索引。Python 使用 `--base-data`
+读取该文件。C++ 的 Device Latency 和 API Latency 各自使用同卡 C++ 对照。
+H100 80GB HBM3 无已核实的同口径实测换算系数，外部可比结果保留延迟及原始速度比。
 
 ## Scratch ABI
 
