@@ -21,7 +21,7 @@ FlagCV compiles Triton kernels at runtime and accesses hardware through pluggabl
 
 ### Hardware Backends
 
-| `FLAGCV_BACKENDS` entry | Plugin links |
+| `FLAGCV_BACKENDS` entry | Runtime API |
 |---|---|
 | `nvidia` | CUDA driver API |
 | `amd` | ROCm HIP runtime |
@@ -30,7 +30,7 @@ FlagCV compiles Triton kernels at runtime and accesses hardware through pluggabl
 | `mthreads` | MThreads MUSA runtime |
 | `thead` | T-Head PPU driver API |
 
-See the [operator inventory](docs/operators.md) for current operators, validated devices, and preview backends.
+See [Supported Operators and Hardware](docs/operators.md) for validated devices and preview backends.
 See the [Testing Guide](docs/testing.md#device-tests) for backend setup and device tests, and [Performance Benchmarking](docs/benchmark.md) for benchmarks and baseline collection.
 
 ## Build and Test
@@ -147,7 +147,7 @@ See [C++ Operator Interfaces](docs/cpp-operators.md) for more information.
 Refer to the following documentation for more information on using and developing FlagCV:
 
 - [Architecture](docs/architecture.md) — Runtime design, kernel compilation, and multi-backend support.
-- [Operator Inventory](docs/operators.md) — Supported operators and hardware platforms.
+- [Supported Operators and Hardware](docs/operators.md) — Operator capabilities and backend status.
 - [Operator Development](docs/operator-development.md) — Adding and optimizing operators.
 - [Testing](docs/testing.md) — Correctness testing and backend validation.
 - [Benchmarking](docs/benchmark.md) — Performance testing and comparison methods.

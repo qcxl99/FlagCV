@@ -10,6 +10,8 @@ before timing, and the output buffers are preallocated. The Core workloads are
 shared by Python benchmarks and Optest recipes. The [operator table](operators.md)
 describes the public C++ API.
 
+For native OpenCV CUDA comparisons, build the [OpenCV CUDA bridge](#opencv-cuda-bridge) first.
+
 ```bash
 python -m pytest benchmark -m add --builtin --device cuda:0 \
   --baseline auto --record json --output /tmp/flagcv-add.json
