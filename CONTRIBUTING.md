@@ -1,37 +1,46 @@
 # Contributing to FlagCV
 
-## 开发
+Thank you for your interest in FlagCV! We welcome contributions including new operators, performance optimizations, hardware support, bug fixes, and documentation improvements.
 
-从主分支创建专题分支，说明问题、预期语义和受影响的平台。复用现有 lowering、
-registry 和通用 Triton kernel，厂商专用逻辑放在对应 backend。复用外部 kernel
-时记录来源版本、本地适配及语义核对。参见[算子开发指南](docs/operator-development.md)。
+## Reporting Issues
 
-## 代码风格
+Please use GitHub Issues to report bugs or propose new features. For bug reports, include:
 
-Python 用 `snake_case` 函数和变量名、`UPPER_CASE` 常量名；可用仓库的
-[Flake8 配置](.flake8)做本地检查。C++ 使用 C++17，沿用相邻文件风格：
-公开类名和类型名用 `PascalCase`，现有算子沿用与 OpenCV 一致的命名，
-内部 helper 通常用 `snake_case`。启用构建警告并优先维持现有接口约定。
-新增文件使用 FlagOS Contributors 和 SPDX 头。已有文件保留原版权声明。
+- A brief description of the issue.
+- Steps to reproduce.
+- Hardware and software environment.
+- Expected and actual behavior.
 
-## 测试和性能
+## Code Contributions
 
-[Host CI](.github/workflows/host.yml)在 PR 上运行。可用
-`python tools/check_merge.py --profile host --output /path/to/new-host-evidence`
-复跑无需厂商 SDK 的功能测试，并执行[安装与集成测试](docs/testing.md#安装与集成测试)。
-按变更范围补充[设备测试](docs/testing.md#设备测试)。
+- Create a branch from the main branch.
+- Follow the existing code style and project structure.
+- Reuse common kernels and runtime components where possible.
+- Keep hardware-specific implementations in the corresponding backend.
+- Add or update relevant tests and documentation.
 
-| 变更范围 | 必要验收 |
-| --- | --- |
-| 文档 | 核对链接、锚点和示例与源码；纯文档改动不需要设备报告。 |
-| 算子新增、修复或优化 | 覆盖声明的 C++ 和内部 Python 路径及边界，与 OpenCV CPU 核对；新增用例同步 workload、Optest 元数据和 [算子清单](docs/operators.md)。影响性能时附同卡、同协议前后对照。 |
-| Runtime、Compiler、Cache 或打包 | 按影响范围验证缓存首次编译、复用或失效、分派及错误传播、调用方资源，以及安装包迁移与集成。涉及设备绑定时覆盖多卡正反例。 |
-| Backend | 记录实际 SDK、编译器和设备，验证产物 ABI、平台实现优先与通用实现分派、已注册实现报错、设备和 stream 生命周期，以及示例程序能否通过安装包运行。缺设备验证时标明待复验。 |
+For implementation details, see the [Architecture](docs/architecture.md) and [Operator Development Guide](docs/operator-development.md).
 
-先按[数值规则](docs/numerical-tolerance.md)验证正确性，再按[计时协议](docs/benchmark.md)
-区分 Python kernel 与 C++ API 性能，说明输入域、比较来源和不可比项。
+## Coding Style
 
-## Pull Request
+- Follow the existing C++17 and Python coding conventions.
+- Use the repository's [Flake8 configuration](.flake8) for Python code.
+- Include the FlagOS Contributors copyright and SPDX license header in new source files. Preserve existing copyright notices.
 
-用 PR 模板列出目标、改动、测试命令与结果。扩大支持范围或改变公开执行路径时，
-记录被测提交、设备和工具链，并附测试结果。涉及 OpenCV 自身模块的提交遵循 [OpenCV 贡献流程](https://github.com/opencv/opencv/wiki/How_to_contribute)。
+## Testing and Benchmarking
+
+Run relevant correctness tests before submitting changes. For performance-related contributions, include benchmark results measured on the same device under consistent conditions.
+
+Refer to the following guides:
+
+- [Testing](docs/testing.md)
+- [Numerical Accuracy](docs/testing.md#numerical-accuracy)
+- [Benchmarking](docs/benchmark.md)
+
+## Pull Requests
+
+Describe what changed and why, include relevant test results, and ensure applicable CI checks pass.
+
+## License
+
+All contributions to FlagCV are licensed under the [Apache License (Version 2.0)](LICENSE).

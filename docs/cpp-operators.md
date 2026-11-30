@@ -53,18 +53,7 @@ stream and buffers yourself.
 
 ## Call path
 
-Convenience overloads forward to the explicit overloads with the selected
-Handle. Both call family lowering, then the shared runtime. The runtime
-resolves the platform registry and the common `kernels/registry.json`, asks the external compiler process for a
-binary on a cache miss, and launches through the backend plugin.
-
-Pointwise operations share Triton kernels for packed, pitched and masked images.
-Sizes and strides remain runtime arguments, with alignment and divisibility
-specializations, so compatible layouts reuse compiled binaries. Platform
-providers choose the launch plan; backend plugins load the artifact and
-enqueue execution on the caller's stream.
-
-See [Architecture](architecture.md) for the compiler protocol, cache and plugin
-boundary, and [Operator development](operator-development.md) for the steps to connect a
-Triton operator to a C++ interface, lowering, kernel registry, compilation
-plan and backend launch.
+Convenience overloads forward to explicit overloads using the selected Handle.
+See [Architecture](architecture.md#compile-and-launch-path) for lowering,
+compilation, caching and dispatch, and [Operator Development](operator-development.md)
+for how to add an operator.

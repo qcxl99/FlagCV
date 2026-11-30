@@ -31,7 +31,7 @@ FlagCV compiles Triton kernels at runtime and accesses hardware through pluggabl
 | `thead` | T-Head PPU driver API |
 
 See the [operator inventory](docs/operators.md) for current operators, validated devices, and preview backends.
-For SDK setup and device tests, see the [NVIDIA](docs/nvidia-validation.md) and [AMD/Hygon](docs/hip-validation.md) backend guides.
+See the [Testing Guide](docs/testing.md#device-tests) for backend setup and device tests, and [Performance Benchmarking](docs/benchmark.md) for benchmarks and baseline collection.
 
 ## Build and Test
 

@@ -143,7 +143,7 @@ The plugin also reports the compile target (`cuda:90:32`, `hip:gfx936:64`,
 build for a device it never touches. Each platform provider defines its artifact format, Triton backend name,
 element-block limits and artifact validation.
 
-The [platform inventory](operators.md#平台支持范围) distinguishes plugin
+The [platform inventory](operators.md#hardware-support) distinguishes plugin
 availability, offline ABI checks and device evidence. See the [backend source](../backends)
 for the actual SDK and provider definitions.
 

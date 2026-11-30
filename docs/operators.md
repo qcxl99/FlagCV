@@ -1,37 +1,40 @@
-# FlagCV 算子与平台支持
+# Supported Operators and Hardware
 
-C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1–4 个交错通道和独立
-字节 pitch；允许精确原地别名及同一显存分配内不相交的 ROI，不允许部分像素重叠。
-可选 mask 为同尺寸单通道 8U，零值处保留原目标像素。Python Core 评测使用连续
-单通道输入，不代表完整功能矩阵。
+## Operators
 
-| 算子 | C++ 语义范围 | Python Core 评测范围 |
+The C++ API accepts caller-allocated outputs with matching extents and depth.
+Images support one to four interleaved channels and independent byte pitches.
+Exact source and destination aliasing and disjoint ROIs in the same allocation
+are supported. Partial pixel overlap is rejected. Masks are single-channel 8U
+images of the same size; zero mask values preserve the existing destination.
+See the [C++ API guide](cpp-operators.md) for operand and stream requirements.
+
+| Operator | Supported depths | Features |
 | --- | --- | --- |
-| `add` | 8U/16U 饱和，16F/32F；可选 mask | 8U/32F |
-| `subtract` | 8U/16U 饱和，16F/32F；可选 mask | 8U/32F |
-| `multiply` | 8U/16U 饱和，16F/32F；默认单位缩放，显式有限 `scale` 仅支持 32F | 8U/32F，单位缩放 |
-| `bitwise_and` | 全部 `Depth`，含浮点存储位；可选 mask | 8U |
-| `bitwise_not` | 全部 `Depth`，含浮点存储位；可选 mask | 8U |
-| `flip` | 全部 `Depth`，逐位搬运；正值反转列、零反转行、负值同时反转 | 8U/32F，三种方向 |
+| `add` | 8U, 16U, 16F, 32F | Saturating 8U/16U arithmetic, optional mask, in-place |
+| `subtract` | 8U, 16U, 16F, 32F | Saturating 8U/16U arithmetic, optional mask, in-place |
+| `multiply` | 8U, 16U, 16F, 32F | Saturating 8U/16U arithmetic, unit scale by default, finite non-unit scale for 32F, in-place |
+| `bitwise_and` | All `Depth` values | Bitwise operations on stored values, optional mask, in-place |
+| `bitwise_not` | All `Depth` values | Bitwise operations on stored values, optional mask, in-place |
+| `flip` | All `Depth` values | Bit-for-bit movement, in-place. Positive reverses columns, zero reverses rows, negative reverses both. |
 
-16U multiply 的原生性能对照使用乘积落在 int32 范围内的共同输入域。参考例外
-和数值规则见[数值精度](numerical-tolerance.md)，接口见 [C++ 指南](cpp-operators.md)。
+See [Numerical Accuracy](testing.md#numerical-accuracy) for reference rules and
+[Benchmarking](benchmark.md) for performance workloads.
 
-## 平台支持范围
+## Hardware Support
 
-| 后端 / 设备 | 工具链与状态 |
-| --- | --- |
-| `amd` / W7900D | ROCm 7.2.4、FlagTree `0.7.0+amd3.6`、`gfx1100` wave32。功能及安装与集成测试已通过。 |
-| `hygon` / BW1000 | DTK 26.04、FlagTree `0.7.0+hcu3.6`、`gfx936` wave64。功能及安装与集成测试已通过。 |
-| `hygon` / BW1101 | DTK 26.10、FlagTree `0.7.1a1+hcu3.6`、`gfx938` wave64。功能及安装与集成测试已通过。 |
-| `nvidia` / H100 80GB HBM3 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。算子实卡运行、安装与集成通过。 |
-| `nvidia` / H20 | CUDA 12.8.93、FlagTree `0.7.1.dev20261125`、SM90。算子实卡运行、安装与集成通过。[H20 历史结果](https://github.com/qcxl99/FlagCV/blob/9e275e0ccd4abed679d25faf07644e5d91f200e8/docs/baselines/nvidia-h20-2026-11-25/README.md)。 |
-| `iluvatar` | Preview：提供 CoreX 后端，原生执行待验证。 |
-| `mthreads` | Preview：提供 MUSA 后端，原生执行待验证。 |
-| `thead` | Preview：提供 PPU 后端，原生执行待验证。 |
-| `ascend` | Planned。 |
+| Backend | Validated devices | SDK | FlagTree | Status |
+| --- | --- | --- | --- | --- |
+| `nvidia` | H100 80GB HBM3, H20 (SM90) | CUDA Toolkit 12.8.93 | `flagtree-nvidia==0.7.1.dev20261125`, bundled Triton 3.6.0 | Validated |
+| `amd` | W7900D (`gfx1100`, wave32) | ROCm 7.2.4 | `0.7.0+amd3.6` | Validated |
+| `hygon` | BW1000 (`gfx936`, wave64) | DTK 26.04 | `0.7.0+hcu3.6` | Validated |
+| `hygon` | BW1101 (`gfx938`, wave64) | DTK 26.10 | `0.7.1a1+hcu3.6` | Validated |
+| `iluvatar` | — | CoreX | — | Preview |
+| `mthreads` | — | MUSA | — | Preview |
+| `thead` | — | PPU | — | Preview |
+| `ascend` | — | CANN | — | Planned |
 
-AMD/Hygon 功能验证覆盖双设备 C++ API（含便利重载）、外部原生 stream、SDK 设备
-状态恢复、Python 评测和安装包集成。见[固定版本的 HIP 验证记录](https://github.com/qcxl99/FlagCV/blob/adc01fda1014a530f2a844ad28746829e46a2da0/docs/hip-validation.md#六算子整改验证)。
-
-[AMD/Hygon 指南](hip-validation.md) · [NVIDIA 指南](nvidia-validation.md) · [原生比较覆盖](benchmark.md#python-原生比较覆盖)。
+Validated entries have passed device functionality and installation integration
+checks with the listed toolchain. Preview entries have backend implementations
+awaiting device validation. See [Device Tests](testing.md#device-tests) for setup
+and [Benchmarks](benchmark.md#native-baselines) for native comparator support.

@@ -1,89 +1,144 @@
-# 性能测试
+# Performance Benchmarking
 
-## 运行 Python kernel benchmark
+## Python Benchmarks
 
-从源码根目录运行。先选定对应后端、FlagTree 和一张可见设备，确保 Python
-环境可导入 `cv2`。`--builtin` 使用生产 registry、provider、编译签名和 launch
-plan；`--override` 注入的候选用于实验。候选先通过 OpenCV CPU 正确性检查，
-输出在计时前预分配。
+Set up the SDK, FlagTree and visible device using the
+[Testing Guide](testing.md#device-tests). From the checkout, run an operator
+benchmark with the built-in implementation. It uses the production registry,
+provider, compiler signature and launch plan. Cases pass correctness checks
+before timing, and the output buffers are preallocated. The Core workloads are
+shared by Python benchmarks and Optest recipes. The [operator table](operators.md)
+describes the public C++ API.
 
-```sh
+```bash
 python -m pytest benchmark -m add --builtin --device cuda:0 \
   --baseline auto --record json --output /tmp/flagcv-add.json
-
-python -m pytest benchmark -m add --builtin --device cuda:0 \
-  --baseline auto --base-data /path/to/optest/data/op_flagcv_perf_baseline.json \
-  --record json --output /tmp/flagcv-add-with-baseline.json
 ```
 
-用 `--list-cases` 列出用例，或用 `--case-id` 选择其中一个；旧 Python Case ID
-仍可用。`--baseline none` 关闭原生比较，`--record json --output PATH` 保存结果。
-`--benchmark-samples 1` 可快速筛选，`--benchmark-profile long` 可增加预热。
-Core 用例来自 [workloads](../workloads/core.py)，Python benchmark 与 Optest recipe
-共用其中的 Python 子集。
+| Option | Purpose |
+| --- | --- |
+| `--builtin` | Use the built-in kernel. |
+| `--device` | Select a visible device. |
+| `--list-cases` or `--case-id` | List cases or select a case by ID. Earlier Python case IDs also work. |
+| `--baseline` | Choose the native comparator. Use `auto` for automatic selection or `none` to disable native comparisons. |
+| `--base-data PATH` | Load an Optest NVIDIA baseline. |
+| `--target-profile PATH` | Load optional target resource measurements for the matched cases. |
+| `--benchmark-profile` | Select `default` or `long`. |
+| `--benchmark-samples` | Override the number of paired rounds. |
+| `--record json` and `--output PATH` | Save results as JSON. |
 
-## 原生与外部比较
+Implementation overrides and profiling examples are in the
+[Operator Development Guide](operator-development.md#python-evaluation).
 
-- **原生**：`--baseline auto` 使用符合语义的同卡 OpenCV CUDA 对照，或
-  [已验证的 HIP ATen `out=` 用例](#python-原生比较覆盖)。
-  同卡加速比为 `原生中位延迟 / FlagCV 中位延迟`。
-- **外部**：`--base-data` 读入 Optest 的 NVIDIA 实测基线，按 shape key 查找，
-  核对完整配置、dtype 和计时协议。原始比值为 `NVIDIA 基线延迟 / FlagCV 延迟`；
-  等效比值为 `原始比值 / 资源系数`，其中 `资源系数 = 目标实测资源值 / 实际 NVIDIA 参考设备实测资源值`。
+## C++ Benchmarks
 
-正式评价优先使用通过的同卡原生比较。原生验证或计时失败时保留失败原因，
-正式速度比留空。无合格换算时保留实测延迟、可比的
-原始比值和缺失或不可比原因；汇总按来源与状态区分分母。
+Use the [device build](testing.md#device-tests) with
+`-DFLAGCV_BUILD_BENCHMARKS=ON`. The executable uses the backend name in both
+its directory and its target. This example uses the default `BUILD_DIR`
+from the Testing Guide.
 
-默认依据参考端 NVIDIA 的实测主导资源，只使用同资源、同精度且有依据的 DRAM
-或标量 FP32 系数，不假定两端瓶颈相同。采集与 `do_bench` 使用一致的清缓存边界，
-DRAM 需有实际流量（工作集可放入 L2 并不排除冷缓存下的 DRAM 访问）。明确受
-launch 或缓存限制、合并采样多次调用、无法判断资源或缺必要计数器时不换算。可选
-`--target-profile PATH` 提供双端诊断；目标用例存在但与参考不匹配时不换算，未提供
-该用例诊断仍可按参考端计算。详细规则见[比较实现](../helpers/baseline.py)，采集见
-[NVIDIA 指南](nvidia-validation.md#benchmarking)。`tools/check_merge.py`
-也接受 `--base-data` 和 `--target-profile`。
+```bash
+BIN="$BUILD_DIR/backends/$BACKEND/validation/flagcv_benchmark_$BACKEND"
+"$BIN" 0 /tmp/flagcv-cpp.csv
+"$BIN" 0 /tmp/flagcv-cpp-diag.csv 21 --diagnostics
+```
 
-通过 `--base-data` 指定[已发布的 Optest 正式基线](https://github.com/qcxl99/optest/blob/ec1eb1330661ca856032717e5afb77ef936655f7/data/op_flagcv_perf_baseline.json)，
-其中记录 H100 80GB HBM3 的 OpenCV CUDA 延迟和 NCU 指标。
-验证报告和原始测量可随 PR 上传，或保存到 CI artifacts 或持久结果存储。
+C++ benchmarks compile, warm up and validate each case against OpenCV CPU before
+sampling on one stream with preallocated buffers. **Device Latency** measures
+the operation with device Events. **API Latency** starts before the public
+call and ends when the work on that stream completes, with the stream drained
+before sampling. `--diagnostics` adds host submission and batch measurements.
+Representative add, bitwise_not and flip cases also compare explicit Handle
+and convenience calls. Compare C++ results on the same device, with the same
+case, input range and timing protocol.
 
-### Python 原生比较覆盖
+## Baselines
 
-| 后端 | 原生比较器 | 支持用例 |
+### Native baselines
+
+| Backend | Comparator | Supported cases |
 | --- | --- | --- |
-| NVIDIA（H100、H20） | OpenCV CUDA | 支持等价语义的算子用例 |
-| Hygon BW1000 | ATen `out=` | 紧凑单通道、无掩码的 FP32 add/subtract/单位缩放 multiply 和 UINT8 AND/NOT |
+| NVIDIA (H100, H20) | OpenCV CUDA | Cases with equivalent OpenCV CUDA semantics. |
+| Hygon BW1000 | ATen `out=` | Packed single-channel unmasked FP32 add, subtract, unit-scale multiply, and UINT8 AND and NOT. |
 
-比较器与 FlagCV 使用等价语义、同一设备和 stream，并写入预分配输出。
-布局和对齐限制见 [ATen adapter](../adapters/aten_hip.py)。
+Native comparators use equivalent semantics, the same device and stream, and
+preallocated output buffers. BW1000 layout and alignment requirements are defined
+by the [ATen adapter](../adapters/aten_hip.py). UINT16 multiply performance
+comparisons use inputs in `[0, 32767]` and report the domain as
+`input_domain=u16_product_in_i32`. See [Numerical Accuracy](testing.md#uint16-multiplication)
+for the correctness reference. Native speedup is the
+native median latency divided by the FlagCV median latency. A failed native
+comparison leaves the formal speedup empty and records the reason.
 
-## Python 计时协议
+### External baselines
 
-默认非 Graph Triton Event `do_bench`：25 ms 预热、100 ms 测量，取 median。
-有合格原生对照时同卡交替测量三轮，保留逐轮耗时并各取中位数。`long` 使用
-1000 ms 预热、100 ms 测量、三轮配对；`--warmup` 和 `--iter` 可改非 Graph
-时间预算。原地路径使用 5 次预热和 25 个 Event 样本，在样本计时区外恢复输入。
-报告记录实际使用的协议；不同输入域或不同协议的结果不能直接相比。
+Load the [published Optest baseline](https://github.com/qcxl99/optest/blob/ec1eb1330661ca856032717e5afb77ef936655f7/data/op_flagcv_perf_baseline.json)
+with `--base-data`. Each match uses the full case configuration, dtype and timing
+protocol. The raw ratio is NVIDIA baseline latency divided by FlagCV latency.
+For eligible cases, divide that ratio by a measured resource factor, calculated
+as target hardware throughput divided by throughput on the actual NVIDIA
+reference device.
 
-## C++ API benchmark
+Use comparable DRAM traffic or verified scalar FP32 compute measurements for the
+same resource on both devices. Keep the measured latency and raw ratio when a
+factor or the evidence for applying it is missing. `--target-profile` can supply
+optional measurements for the target device. See the
+[comparison implementation](../helpers/baseline.py) for matching rules.
+Optest's optional baseline configuration allows the run to continue when the
+external file is absent. The resource factor for Python comparisons does not
+apply to the C++ API benchmark. The 0.90× native and 0.80× equivalent targets
+are reference values.
 
-按对应[后端指南](testing.md#设备测试)配置 SDK 与 OpenCV 5 core，在 CMake
-配置时加 `-DFLAGCV_BUILD_BENCHMARKS=ON` 并构建。以 NVIDIA 为例（AMD/Hygon
-使用对应目录和目标名）：
+### OpenCV CUDA bridge
 
-```sh
-./build-nvidia/backends/nvidia/validation/flagcv_benchmark_nvidia 0 /tmp/flagcv-cpp.csv
-./build-nvidia/backends/nvidia/validation/flagcv_benchmark_nvidia 0 /tmp/flagcv-cpp-diag.csv 21 --diagnostics
+Build OpenCV 5 with `core` and `cudaarithm` for the target GPU. Set `OpenCV_DIR`
+to that build's CMake package directory, then build the bridge from the FlagCV
+checkout. The bridge uses the caller's stream and preallocated output.
+
+```bash
+cmake -S adapters/opencv_cuda -B build-opencv-cuda -DOpenCV_DIR="$OpenCV_DIR"
+cmake --build build-opencv-cuda --parallel
+export FLAGCV_OPENCV_LIBRARY="$PWD/build-opencv-cuda/libflagcv_opencv_cuda.so"
 ```
 
-每例先完成编译、预热和 OpenCV CPU 正确性检查，再用预分配缓冲区在同一 stream
-采样。Device Latency 用设备 Event 覆盖单次执行；API Latency 从 Host 公开调用前计至
-该 stream 上该次工作完成，采样前排空 stream。`--diagnostics` 另采 Host submit
-和 batch；`add`、`bitwise_not`、`flip` 的代表性小用例也对照显式 Handle 和便利接口。
+With the bridge loaded, run the Python benchmark with `--baseline auto`.
+Add `--base-data /path/to/optest/data/op_flagcv_perf_baseline.json` to load the
+published reference alongside it.
 
-C++ 报告绝对延迟、同卡历史对照或已验证等价的同卡原生对照。前后对比使用同卡、
-同用例、同输入域和同协议。Python 外部基线的资源系数不用于 C++。原生 0.90×、
-等效 80% 只是参考；验收以正确性与报告完整性为门槛。
+### NVIDIA baseline collection with Optest
 
-16U 乘法性能对照的共同输入域和正确性参考例外见[数值精度](numerical-tolerance.md#16u-乘法)。
+Use an Optest checkout containing the FlagCV registration, such as the
+revision linked above. Select the GPU with `CUDA_VISIBLE_DEVICES`. Set
+`REFERENCE_CHIP` to the device name without the `NVIDIA ` prefix and `OP` to
+an ID from [conf/operators.yaml](../conf/operators.yaml). Collection requires
+Nsight Compute (`ncu`) with access to hardware counters. In a container, use
+`libcuda.so.1` and a PTX JIT library compatible with the host driver.
+
+```bash
+COLLECT=/path/to/optest/src/nv_baseline/collect_registered.py
+CUDA_VISIBLE_DEVICES="$GPU_UUID" python "$COLLECT" FlagCV "$PWD" \
+  --reference-chip "$REFERENCE_CHIP" --ops "$OP" \
+  --output /tmp/flagcv-native-baseline.json --report-dir /tmp/flagcv-native-ncu
+```
+
+Use a new output file and report directory for each collection. `--plan` prints
+the resolved command on a Host; `--check` performs a device preflight and checks
+one case. Omit `--ops` to collect all registered cases. Optest owns the collector
+and baseline files. Keep measurements and validation reports with the PR, CI
+artifacts or the experiment archive.
+
+## Measurement Methodology
+
+The default Python timing uses Triton `do_bench` with non-Graph device Events,
+25 ms warmup, a 100 ms measurement budget and median latency. A same-device
+native comparison alternates three rounds and retains their individual times.
+The `long` profile uses 1000 ms warmup and three paired rounds. `--warmup` and
+`--iter` override the non-Graph budgets. For in-place inputs, the benchmark uses
+five warmups and 25 device Event samples, restoring inputs outside the timed
+region.
+
+Profiler kernel duration describes the measured dispatch. Event benchmark
+latency includes the measured operation on its stream. Use a kernel-derived
+resource factor only with a comparable timing boundary and evidence that the
+workload is limited by that resource. Record the protocol and input range with
+results so comparisons use the same conditions.
