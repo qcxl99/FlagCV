@@ -33,7 +33,7 @@ def test_forward_target_profile_and_summarize_cases(tmp_path, monkeypatch, corre
                 rows = []
                 for _, row in python_cases(op):
                     status, native, equivalent, raw, reason = next(states, ("unavailable", None, None, None, None))
-                    formal = comparison(status, "fixture", native, dict(
+                    formal = comparison(status, native, dict(
                         compared_speedup=equivalent, base_raw_speedup=raw, base_miss_reason=reason))
                     rows.append(dict(row, accuracy_checked=correct, native_status=status,
                                      kernel_dispatch={"variant": "fixture"},

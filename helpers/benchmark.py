@@ -303,7 +303,7 @@ def _time_case(config, op_name, candidate, args, row):
         "baseline_version": baseline_version, "accuracy_checked": True,
         "device_identity": target,
         "kernel_dispatch": getattr(candidate, "dispatch", None),
-        **external, **comparison(native_status, native_reason, native_speedup, external),
+        **external, **comparison(native_status, native_speedup, external),
     }
 
 

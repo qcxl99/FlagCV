@@ -111,18 +111,17 @@ def test_scheduler_label_is_not_device_identity(name, arch, units):
     assert identify("hygon", {"name": name, "arch": arch, "compute_units": units}, "BW1000")["chip"] is None
 
 
-def test_successful_native_wins_and_failure_survives_display_fallback():
+def test_successful_native_wins_and_failure_preserves_null_ratio():
     external = {"compared_speedup": 2.0, "base_raw_speedup": 3.0, "base_miss_reason": None}
-    native = comparison("passed", None, 0.8, external)
-    fallback = comparison("failed", "native launch failed", None, external)
-    equivalent = comparison("unavailable", "no native", None, external)
-    without_scale = comparison("unavailable", "no native", None, {**external, "compared_speedup": None})
-    assert native["formal_speedup"] == native["display_speedup"] == 0.8
-    assert fallback["formal_status"] == "failed" and fallback["formal_speedup"] is None
-    assert fallback["display_speedup"] == 2.0 and fallback["speedup_fallback_reason"] == "native launch failed"
+    native = comparison("passed", 0.8, external)
+    failed = comparison("failed", None, external)
+    equivalent = comparison("unavailable", None, external)
+    without_scale = comparison("unavailable", None, {**external, "compared_speedup": None})
+    assert native["formal_speedup"] == 0.8
+    assert failed["formal_status"] == "failed" and failed["formal_speedup"] is None
     assert equivalent["formal_speedup"] == 2.0
     assert without_scale["formal_status"] == "raw_only"
-    assert summarize([native, fallback, equivalent, without_scale]) == {
+    assert summarize([native, failed, equivalent, without_scale]) == {
         "cases": 4, "statuses": {"passed": 2, "failed": 1, "raw_only": 1}, "native_statuses": {},
         "comparisons": {"origin": {"count": 1, "mean": 0.8}, "nv_baseline": {"count": 1, "mean": 2.0}},
     }

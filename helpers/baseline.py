@@ -167,7 +167,7 @@ def external_result(path, row, latency, protocol, target=None, target_profile=No
     return result
 
 
-def comparison(native_status, native_reason, native_speedup, external):
+def comparison(native_status, native_speedup, external):
     equivalent = external["compared_speedup"]
     raw = external["base_raw_speedup"]
     if native_status == "passed":
@@ -183,17 +183,9 @@ def comparison(native_status, native_reason, native_speedup, external):
         source, speedup = "nv_baseline", None
     target = 0.90 if source == "origin" else 0.80
 
-    displayed = speedup
-    displayed_source = source if displayed is not None else None
-    fallback_reason = None
-    if displayed is None and equivalent is not None:
-        displayed, displayed_source = equivalent, "nv_baseline"
-        fallback_reason = native_reason
     return {
         "formal_status": status, "formal_speedup": speedup, "formal_source": source,
         "reference_target": target, "reference_gap": speedup - target if speedup is not None else None,
-        "display_speedup": displayed, "speedup_source": displayed_source,
-        "speedup_fallback_reason": fallback_reason,
     }
 
 
