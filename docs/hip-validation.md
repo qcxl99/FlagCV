@@ -1,8 +1,8 @@
 # AMD/Hygon Backend Guide
 
-公开后端名为 `amd`（ROCm）和 `hygon`（DTK）；`Handle("hip")` 和
-`FLAGCV_BACKENDS=hip` 不再接受。两端分别使用对应 SDK 的 `hip::host`、
-独立构建目录和匹配的 FlagTree。Triton target 仍使用 `hip:架构:波宽`。
+通过 `FLAGCV_BACKENDS` 选择 `amd`（ROCm）或 `hygon`（DTK）。创建
+`Handle` 时使用同一个后端名。两端各用对应 SDK 的 `hip::host`、独立构建目录
+和匹配的 FlagTree。Triton target 使用 `hip:架构:波宽`。
 已验证的设备、工具链及功能范围见[平台支持清单](operators.md#平台支持范围)。
 
 ## 构建和测试

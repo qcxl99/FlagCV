@@ -15,7 +15,7 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 | `flip` | 全部 `Depth`，逐位搬运；正值反转列、零反转行、负值同时反转 | 8U/32F，三种方向 |
 
 16U multiply 的原生性能对照使用乘积落在 int32 范围内的共同输入域。参考例外
-和数值规则见[数值验收](numerical-tolerance.md)，接口见 [C++ 指南](cpp-operators.md)。
+和数值规则见[正确性验收](numerical-tolerance.md)，接口见 [C++ 指南](cpp-operators.md)。
 
 ## 平台支持范围
 
@@ -29,14 +29,9 @@ C++ 目标由调用方预分配，与源图像同形状、同深度，支持 1�
 | `iluvatar` | Preview：提供 CoreX 后端，原生执行待验证。 |
 | `mthreads` | Preview：提供 MUSA 后端，原生执行待验证。 |
 | `thead` | Preview：提供 PPU 后端，原生执行待验证。 |
-| `ascend` | Planned。[C++ 构建拒绝启用](../backends/ascend/CMakeLists.txt)。 |
+| `ascend` | Planned。 |
 
 AMD/Hygon 功能验证覆盖双设备 C++ API（含便利重载）、外部原生 stream、SDK 设备
 状态恢复、Python 评测和安装包集成。见[固定版本的 HIP 验证记录](https://github.com/qcxl99/FlagCV/blob/adc01fda1014a530f2a844ad28746829e46a2da0/docs/hip-validation.md#六算子整改验证)。
 
 [AMD/Hygon 指南](hip-validation.md) · [NVIDIA 指南](nvidia-validation.md) · [原生比较覆盖](benchmark.md#python-原生比较覆盖)。
-
-### Preview 资格
-
-Preview 后端应核对实际编译器、产物参数布局及 scratch 语义，并完成设备上的公开
-API 验证。

@@ -1,4 +1,4 @@
-# 数值验收
+# 正确性验收
 
 OpenCV CPU 决定语义和精度。Python 参考使用 `reference/<op>.py` 中的 `cv2`
 实现，C++ 验收调用 `cv::Mat` 版本。OpenCV CUDA 用于同设备性能对照。

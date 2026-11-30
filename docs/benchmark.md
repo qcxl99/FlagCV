@@ -46,24 +46,17 @@ launch 或缓存限制、合并采样多次调用、无法判断资源或缺必�
 
 通过 `--base-data` 指定[已发布的 Optest 正式基线](https://github.com/qcxl99/optest/blob/ec1eb1330661ca856032717e5afb77ef936655f7/data/op_flagcv_perf_baseline.json)，
 其中记录 H100 80GB HBM3 的 OpenCV CUDA 延迟和 NCU 指标。
-H20 已补采 Optest 原生延迟，NCU 计数器未取得。
 验证报告和原始测量可随 PR 上传，或保存到 CI artifacts 或持久结果存储。
 
 ### Python 原生比较覆盖
 
-H100 80GB HBM3 和 H20 已验证同卡 OpenCV CUDA 比较。比较器须与候选
-语义等价，并写入预分配输出。
+| 后端 | 原生比较器 | 支持用例 |
+| --- | --- | --- |
+| NVIDIA（H100、H20） | OpenCV CUDA | 支持等价语义的算子用例 |
+| Hygon BW1000 | ATen `out=` | 紧凑单通道、无掩码的 FP32 add/subtract/单位缩放 multiply 和 UINT8 AND/NOT |
 
-`--baseline auto` 的 `aten_hip_out` 仅在核实为 Hygon BW1000（`BW`、`gfx936`、
-80 CU）的设备上启用。合格域是同卡、同形状、紧凑单通道、无掩码的 `uint8`
-AND/NOT 和 `float32` add/subtract/单位缩放 multiply。操作数须有独立存储、零
-storage offset 和 16 字节对齐的基地址。逐例与 OpenCV CPU 核对；候选须在当前
-stream 上写入预分配输出。外部候选可复用合格的 prepared launcher；未经验证的
-callable 边界或域外的 `out=` 用例仍为 `pending`。见 [ATen adapter](../adapters/aten_hip.py)。
-运行验证或计时失败为 `failed`。`uint8` 算术回绕而非饱和，`torch.flip` 会分配
-输出，均不等价。
-
-W7900D 和 BW1101 的 ATen 比较器未启用。
+比较器与 FlagCV 使用等价语义、同一设备和 stream，并写入预分配输出。
+布局和对齐限制见 [ATen adapter](../adapters/aten_hip.py)。
 
 ## Python 计时协议
 
@@ -93,4 +86,4 @@ C++ 报告绝对延迟、同卡历史对照或已验证等价的同卡原生对�
 同用例、同输入域和同协议。Python 外部基线的资源系数不用于 C++。原生 0.90×、
 普通等效 80% 和关键算子等效 95% 只是参考；验收以正确性与报告完整性为门槛。
 
-16U 乘法性能对照的共同输入域和正确性参考例外见[数值验收](numerical-tolerance.md#16u-乘法)。
+16U 乘法性能对照的共同输入域和正确性参考例外见[正确性验收](numerical-tolerance.md#16u-乘法)。

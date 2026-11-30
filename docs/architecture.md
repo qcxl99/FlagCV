@@ -149,6 +149,5 @@ for the actual SDK and provider definitions.
 
 The runtime and provider split follows the FlagDNN approach. Python operator
 evaluation retains the case, candidate and JSON interfaces used by FlagGems.
-[FlagDNN](https://github.com/flagos-ai/FlagDNN) (including the
-[compiler-client cleanup](https://github.com/flagos-ai/FlagDNN/blob/a84bcc18a172fa01597d2fc171ce3af680f3074a/src/runtime/compiler_client.cpp#L671)) ·
+[FlagDNN](https://github.com/flagos-ai/FlagDNN) ·
 [FlagGems](https://github.com/flagos-ai/FlagGems)
