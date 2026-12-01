@@ -13,11 +13,11 @@ Please use GitHub Issues to report bugs or propose new features. For bug reports
 
 ## Code Contributions
 
-- Create a branch from the main branch.
 - Follow the existing code style and project structure.
 - Reuse common kernels and runtime components where possible.
 - Keep hardware-specific implementations in the corresponding backend.
 - Add or update relevant tests and documentation.
+- Pull requests require approval from **one member** before merging.
 
 For implementation details, see the [Architecture](docs/architecture.md) and [Operator Development Guide](docs/operator-development.md).
 
